@@ -68,6 +68,24 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             build
 
+      - name: Embed entitlements (ad-hoc sign)
+        run: |
+          set -e
+          APP="build/dd/Build/Products/Release-iphoneos/Minis.app"
+          # 先签嵌套的 framework / appex，再签外层 app
+          find "$APP/Frameworks" -maxdepth 1 -name '*.framework' -print0 |
+            while IFS= read -r -d '' fw; do codesign --force --sign - --timestamp=none "$fw"; done
+          codesign --force --sign - --timestamp=none \
+            --entitlements src/ios/ShareExtension/ShareExtension.entitlements "$APP/PlugIns/MinisShare.appex"
+          codesign --force --sign - --timestamp=none \
+            --entitlements src/ios/FileProvider/FileProvider.entitlements "$APP/PlugIns/MinisFileProvider.appex"
+          codesign --force --sign - --timestamp=none \
+            --entitlements src/ios/AgentWidget/AgentWidget.entitlements "$APP/PlugIns/AgentWidgetExtension.appex"
+          codesign --force --sign - --timestamp=none \
+            --entitlements src/ios/Minis.entitlements "$APP"
+          echo '--- app entitlements ---'
+          codesign -d --entitlements :- "$APP" 2>/dev/null | head -40
+
       - name: Package IPA
         run: |
           mkdir -p Payload
