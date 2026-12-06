@@ -24,14 +24,14 @@ jobs:
           sw_vers
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
-          clang --version | head -1
-          go version
 
       - name: Install build deps
         run: |
           brew install ninja llvm lld libarchive pkg-config meson go
           echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
           ld.lld --version || true
+          go version || true
+          clang --version | head -1 || true
 
       - name: Metal toolchain
         run: |
