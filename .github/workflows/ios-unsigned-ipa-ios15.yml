@@ -86,6 +86,20 @@ jobs:
             deps/resources
           key: ${{ steps.native-cache.outputs.cache-primary-key }}
 
+      - name: Set app deployment target independently
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import pathlib, re
+          p = pathlib.Path('src/ios/Minis.xcodeproj/project.pbxproj')
+          text = p.read_text()
+          for config in ['E51000070', 'E51000071', 'E51000072', 'E51000073']:
+              pattern = r'(' + config + r' /\* (?:Debug|Release) \*/ = \{.*?IPHONEOS_DEPLOYMENT_TARGET = )[^;]+;'
+              text, count = re.subn(pattern, r'\g<1>15.2;', text, flags=re.S)
+              assert count == 1, (config, count)
+          p.write_text(text)
+          PY
+
       - name: Build app (iOS 15.2)
         shell: bash
         run: |
@@ -93,20 +107,25 @@ jobs:
           xcodebuild -project src/ios/Minis.xcodeproj -scheme Minis \
             -configuration Release -destination 'generic/platform=iOS' \
             -derivedDataPath build/dd \
-            IPHONEOS_DEPLOYMENT_TARGET=15.2 \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             build 2>&1 | tee /tmp/build.log
 
       - name: Error summary
         if: failure()
         run: |
-          echo "==== error count: $(grep -c 'error:' /tmp/build.log || true)"
+          echo "==== app error count: $(grep -c 'error:' /tmp/build.log || true)"
           grep -n 'error:' /tmp/build.log | head -80 || true
+          if [ -f /tmp/build-extensions.log ]; then
+            echo "==== extension error count: $(grep -c 'error:' /tmp/build-extensions.log || true)"
+            grep -n 'error:' /tmp/build-extensions.log | head -80 || true
+          fi
 
       - name: Upload build log
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ios15-build-log
-          path: /tmp/build.log
+          path: |
+            /tmp/build.log
+            /tmp/build-extensions.log
           retention-days: 7
