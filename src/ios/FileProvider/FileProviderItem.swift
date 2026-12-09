@@ -2,6 +2,7 @@ import FileProvider
 import UniformTypeIdentifiers
 
 /// Maps a file or directory in the shared folder to FileProvider item metadata.
+@available(iOS 16.0, *)
 final class FileProviderItem: NSObject, NSFileProviderItem {
     private let fileURL: URL
     private let parentID: NSFileProviderItemIdentifier

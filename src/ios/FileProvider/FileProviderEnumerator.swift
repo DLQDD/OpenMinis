@@ -2,6 +2,7 @@ import FileProvider
 import os.log
 
 /// Enumerates the contents of a directory in the shared folder.
+@available(iOS 16.0, *)
 final class FileProviderEnumerator: NSObject, NSFileProviderEnumerator {
     private let containerItemIdentifier: NSFileProviderItemIdentifier
     private let recursive: Bool
