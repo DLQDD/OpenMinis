@@ -125,12 +125,12 @@ public extension LabeledContent where Label == Text {
 }
 
 public extension LabeledContent where Label == Text, Content == Text {
-    init(_ titleKey: LocalizedStringKey, value: String) {
-        self.init({ Text(value) }, { Text(titleKey) })
+    init<V: CustomStringConvertible>(_ titleKey: LocalizedStringKey, value: V) {
+        self.init({ Text(value.description) }, { Text(titleKey) })
     }
 
-    init<S: StringProtocol>(_ title: S, value: String) {
-        self.init({ Text(value) }, { Text(title) })
+    init<S: StringProtocol, V: CustomStringConvertible>(_ title: S, value: V) {
+        self.init({ Text(value.description) }, { Text(title) })
     }
 }
 
