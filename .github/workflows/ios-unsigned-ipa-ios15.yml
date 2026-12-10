@@ -12,9 +12,13 @@ permissions:
 env:
   IOS_DEPLOYMENT_TARGET: '15.2'
 
+concurrency:
+  group: ios15-ipa
+  cancel-in-progress: true
+
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: macos-latest
     timeout-minutes: 350
 
     steps:
