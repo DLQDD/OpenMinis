@@ -1451,7 +1451,10 @@ struct AIChatView: View {
                         vm.forceScrollToBottom.send()
                     }
                     let totalElapsed = (CFAbsoluteTimeGetCurrent() - reuseStart) * 1000
-                    minisLogger.info("[SessionLoad] \(sessionId) — REUSE: \(String(format: "%.1f", totalElapsed))ms [mount: \(String(format: "%.1f", mountElapsed)) | msgs: \(vm.messages.count)]")
+                    let reuseMs = String(format: "%.1f", totalElapsed)
+                    let mountMs = String(format: "%.1f", mountElapsed)
+                    let msgCount = vm.messages.count
+                    minisLogger.info("[SessionLoad] " + sessionId + " — REUSE: " + reuseMs + "ms [mount: " + mountMs + " | msgs: " + String(msgCount) + "]")
                 }
             } else {
                 minisLogger.info("🔄SESSION AIChatView.onAppear nil sessionId — draft mode")

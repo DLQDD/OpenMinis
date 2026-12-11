@@ -45,21 +45,10 @@ struct ProviderInstancesView: View {
                             // gesture is introduced here precisely so that
                             // arbitration stays UIKit's.
                             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                // Destructive first = rightmost, the platform's
-                                // position for Delete. `allowsFullSwipe: false`
-                                // so a long swipe cannot delete a provider (and
-                                // its keys) without the confirmation below.
-                                Button(role: .destructive) {
-                                    pendingDeleteInstance = instance
-                                } label: {
-                                    Label("Delete", systemImage: "trash")
-                                }
-                                Button {
-                                    editingInstanceId = instance.id
-                                } label: {
-                                    Label("Edit", systemImage: "pencil")
-                                }
-                                .tint(.blue)
+                                ProviderRowSwipeActions(
+                                    onDelete: { pendingDeleteInstance = instance },
+                                    onEdit: { editingInstanceId = instance.id }
+                                )
                             }
                         }
                         .onMove { source, destination in
@@ -508,5 +497,25 @@ private struct ShadowVoiceRow: View {
         if asr > 0 { parts.append(AppLocalized("\(asr) speech-to-text", comment: "ASR model count")) }
         if tts > 0 { parts.append(AppLocalized("\(tts) text-to-speech", comment: "TTS model count")) }
         return parts.joined(separator: " · ")
+    }
+}
+
+
+/// [T-provider-group-swipe-actions] 行内滑动按钮。单独成视图是为了让
+/// `ProviderInstancesView.body` 的类型检查不至于超时（iOS 15 工具链更慢）。
+private struct ProviderRowSwipeActions: View {
+    let onDelete: () -> Void
+    let onEdit: () -> Void
+
+    var body: some View {
+        Group {
+            Button(role: .destructive, action: onDelete) {
+                Label("Delete", systemImage: "trash")
+            }
+            Button(action: onEdit) {
+                Label("Edit", systemImage: "pencil")
+            }
+            .tint(.blue)
+        }
     }
 }

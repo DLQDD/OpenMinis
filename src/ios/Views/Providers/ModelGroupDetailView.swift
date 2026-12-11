@@ -84,7 +84,11 @@ struct ModelGroupDetailView: View {
         .navigationTitle(group?.name ?? "Group")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+#if IOS15_BUILD
+            ToolbarItem(placement: .topBarTrailing) {
+#else
             ToolbarItem(placement: .secondaryAction) {
+#endif
                 if let group {
                     Button {
                         UIPasteboard.general.string = "group:\(group.id)"
