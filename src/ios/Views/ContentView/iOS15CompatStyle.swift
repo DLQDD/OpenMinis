@@ -33,6 +33,25 @@ public extension HorizontalAlignment {
     static let listRowSeparatorLeading = HorizontalAlignment.leading
 }
 
+// MARK: - 仅 iOS 16 存在的交互 API（iOS 15 降级为静态展示）
+
+public extension View {
+    func navigationDestination<D: Hashable, C: View>(for data: D.Type,
+                                                    @ViewBuilder destination: @escaping (D) -> C) -> some View { self }
+
+    func draggable<T>(_ payload: @autoclosure @escaping () -> T) -> some View { self }
+
+    func dropDestination<T>(for payloadType: T.Type = T.self,
+                            action: @escaping ([T], CGPoint) -> Bool,
+                            isTargeted: @escaping (Bool) -> Void = { _ in }) -> some View { self }
+
+    func onGeometryChange<T: Equatable>(for type: T.Type,
+                                        of transform: @escaping (GeometryProxy) -> T,
+                                        action: @escaping (T) -> Void) -> some View { self }
+
+    func bold() -> some View { self }
+}
+
 public extension View {
     /// iOS 16 的 lineLimit(_:reservesSpace:)、lineLimit(ClosedRange<Int>)；iOS 15 只保留行数限制。
     func lineLimit(_ limit: Int, reservesSpace: Bool) -> some View {
