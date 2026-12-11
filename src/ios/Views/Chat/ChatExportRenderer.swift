@@ -485,7 +485,7 @@ final class ChatExportRenderer {
     }
 
     private func collectLineBreaks(in view: UIView, root: UIView, into breaks: inout [CGFloat]) {
-        if let tv = view as? UITextView, tv.textLayoutManager == nil {
+        if let tv = view as? UITextView, !ios15TextViewUsesTextLayoutManager(tv) {
             let lm = tv.layoutManager
             let glyphs = lm.glyphRange(for: tv.textContainer)
             let inset = tv.textContainerInset.top
@@ -773,7 +773,7 @@ final class ChatExportRenderer {
         func isPrivate(_ v: UIView) -> Bool { NSStringFromClass(type(of: v)).hasPrefix("_") }
         func walk(_ v: UIView) {
             guard !v.isHidden, v.alpha > 0.01 else { return }
-            if let tv = v as? UITextView, tv.textLayoutManager == nil {
+            if let tv = v as? UITextView, !ios15TextViewUsesTextLayoutManager(tv) {
                 textViews.append(tv)
                 for sub in tv.subviews where isPrivate(sub) && !sub.isHidden {
                     sub.isHidden = true

@@ -9,6 +9,8 @@
 //  4. 降级分支要求"能看能用"，不做纯空实现来骗编译器。
 
 import SwiftUI
+import UIKit
+import Photos
 
 // MARK: - Locale 兼容
 
@@ -26,6 +28,15 @@ public func ios15RegionCode(_ locale: Locale) -> String? {
     }
     return locale.regionCode
 }
+
+/// iOS 16 换成了 TextKit 2；15.2 上 UITextView 没有 textLayoutManager。
+func ios15TextViewUsesTextLayoutManager(_ tv: UITextView) -> Bool {
+    if #available(iOS 16.0, *) {
+        return tv.textLayoutManager != nil
+    }
+    return false
+}
+
 
 #if IOS15_BUILD
 
@@ -324,6 +335,7 @@ public extension View {
     func photosPicker(isPresented: Binding<Bool>,
                       selection: Binding<PhotosPickerItem?>,
                       matching filter: PhotosPickerFilter? = nil,
+                      photoLibrary: PHPhotoLibrary? = nil,
                       preferredItemEncoding: PhotosPickerItem.EncodingDisambiguationPolicy = .automatic) -> some View {
         self
     }
