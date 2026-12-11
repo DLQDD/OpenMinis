@@ -139,6 +139,29 @@ jobs:
           file "$APP/Minis"
           otool -l "$APP/Minis" | grep -A3 LC_BUILD_VERSION | head -8
 
+      - name: Verify deployment targets
+        shell: bash
+        run: |
+          set -uo pipefail
+          APP="$(find build -maxdepth 4 -name 'Minis.app' -type d | head -n1)"
+          if [ -z "$APP" ]; then echo "::error::Minis.app not found"; exit 1; fi
+          echo "APP=$APP"
+          echo "--- app binary minos ---"
+          otool -l "$APP/Minis" | grep -A4 LC_BUILD_VERSION || true
+          echo "--- appex binaries minos ---"
+          for ext in "$APP"/PlugIns/*.appex; do
+            [ -d "$ext" ] || continue
+            name=$(basename "$ext" .appex)
+            bin=$(ls "$ext" | grep -v '^_' | grep -v '\.' | head -n1 || true)
+            echo "[$name] binary=$bin"
+            [ -n "$bin" ] && otool -l "$ext/$bin" | grep -A4 LC_BUILD_VERSION | grep -E 'minos|sdk' || true
+            /usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$ext/Info.plist" 2>/dev/null || true
+          done
+          echo "--- app Info.plist MinimumOSVersion ---"
+          /usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$APP/Info.plist" 2>/dev/null || echo "(no MinimumOSVersion key)"
+          echo "--- linked SDK/availability sanity ---"
+          vtool -show-build "$APP/Minis" 2>/dev/null | head -n 20 || true
+
       - name: Upload IPA
         if: success()
         uses: actions/upload-artifact@v4
