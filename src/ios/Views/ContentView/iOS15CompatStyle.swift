@@ -126,7 +126,7 @@ public extension Text {
 // MARK: - ShareLink
 
 /// iOS 16 的 ShareLink。iOS 15 用 UIActivityViewController 兜底。
-public struct ShareLink<Data = String, Label: View>: View where Data: RandomAccessCollection {
+public struct ShareLink<Label: View>: View {
     private let items: [Any]
     private let label: () -> Label
 
