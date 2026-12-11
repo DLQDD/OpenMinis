@@ -14,9 +14,6 @@ on:
   schedule:
     # 每 15 分钟重试一次：macOS runner 容量随时段波动，拿不到 runner 时会被取消
     - cron: '*/15 * * * *'
-  push:
-    paths:
-      - '.github/workflows/ios-unsigned-ipa-ios15.yml'
 
 permissions:
   contents: read
