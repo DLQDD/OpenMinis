@@ -31,7 +31,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ${{ inputs.runner || macos-latest }}
+    runs-on: ${{ inputs.runner || 'macos-latest' }}
     timeout-minutes: 350
 
     steps:
