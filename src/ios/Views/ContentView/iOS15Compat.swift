@@ -243,4 +243,90 @@ public struct UnevenRoundedRectangle: Shape {
     }
 }
 
+
+// MARK: - UIHostingConfiguration（iOS 16）的 iOS 15 兜底
+
+public struct UIHostingConfiguration<Content: View>: UIContentConfiguration {
+    let content: Content
+
+    public init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    public func minSize(width: CGFloat, height: CGFloat) -> UIHostingConfiguration { self }
+    public func margins(_ edges: Edge.Set, _ length: CGFloat) -> UIHostingConfiguration { self }
+
+    public func makeContentView() -> UIView & UIContentView {
+        HostingCellContentView(configuration: self)
+    }
+
+    public func updated(for state: UIConfigurationState) -> UIHostingConfiguration { self }
+
+    final class HostingCellContentView: UIView, UIContentView {
+        private let host: UIHostingController<Content>
+        var configuration: UIContentConfiguration
+
+        init(configuration: UIHostingConfiguration) {
+            self.configuration = configuration
+            self.host = UIHostingController(rootView: configuration.content)
+            super.init(frame: .zero)
+            host.view.backgroundColor = .clear
+            host.view.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(host.view)
+            NSLayoutConstraint.activate([
+                host.view.leadingAnchor.constraint(equalTo: leadingAnchor),
+                host.view.trailingAnchor.constraint(equalTo: trailingAnchor),
+                host.view.topAnchor.constraint(equalTo: topAnchor),
+                host.view.bottomAnchor.constraint(equalTo: bottomAnchor),
+            ])
+        }
+
+        required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+    }
+}
+
+// MARK: - PhotosPicker（iOS 16）的降级：显示入口但不提供选择
+
+public struct PhotosPickerItem: Hashable {
+    public enum EncodingDisambiguationPolicy: Sendable { case automatic, current, compatible }
+
+    public let itemIdentifier: String?
+
+    public init(itemIdentifier: String?) {
+        self.itemIdentifier = itemIdentifier
+    }
+
+    public init(_ raw: String?) {
+        self.itemIdentifier = raw
+    }
+
+    public func loadTransferable(type: Data.Type) async throws -> Data? { nil }
+}
+
+public struct PhotosPicker<Label: View>: View {
+    private let label: () -> Label
+
+    public init(selection: Binding<PhotosPickerItem?>,
+                matching filter: PhotosPickerFilter? = nil,
+                @ViewBuilder label: @escaping () -> Label) {
+        self.label = label
+    }
+
+    public var body: some View { label() }
+}
+
+public struct PhotosPickerFilter: Hashable {
+    public static let images = PhotosPickerFilter()
+    public static let videos = PhotosPickerFilter()
+}
+
+public extension View {
+    func photosPicker(isPresented: Binding<Bool>,
+                      selection: Binding<PhotosPickerItem?>,
+                      matching filter: PhotosPickerFilter? = nil,
+                      preferredItemEncoding: PhotosPickerItem.EncodingDisambiguationPolicy = .automatic) -> some View {
+        self
+    }
+}
+
 #endif

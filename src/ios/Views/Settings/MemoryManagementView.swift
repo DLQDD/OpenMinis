@@ -64,8 +64,8 @@ struct MemoryManagementView: View {
             // `if #available` inside a ToolbarContentBuilder needs
             // buildLimitedAvailability, which the Xcode 27.1 SDK marks iOS
             // 17.5+, so it no longer compiles for the 16.0 target.
-            if showsForceSync {
-                ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .topBarTrailing) {
+                if showsForceSync {
                     Menu {
                         Button {
                             if #available(iOS 17.0, *) {

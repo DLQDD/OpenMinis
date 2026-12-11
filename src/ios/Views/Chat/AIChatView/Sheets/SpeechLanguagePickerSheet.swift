@@ -39,14 +39,14 @@ private struct SpeechLanguagePickerSheet: View {
 
     /// Indices where the preferred/non-preferred boundary lies for section headers.
     private var preferredCodes: Set<String> {
-        Set(Locale.preferredLanguages.map { Locale(identifier: $0).language.languageCode?.identifier ?? "" })
+        Set(Locale.preferredLanguages.map { ios15LanguageCode(Locale(identifier: $0)) ?? "" })
     }
 
     var body: some View {
         NavigationStack {
             List {
-                let preferred = filteredLocales.filter { preferredCodes.contains($ios15LanguageCode(0) ?? "") }
-                let others = filteredLocales.filter { !preferredCodes.contains($ios15LanguageCode(0) ?? "") }
+                let preferred = filteredLocales.filter { preferredCodes.contains(ios15LanguageCode($0) ?? "") }
+                let others = filteredLocales.filter { !preferredCodes.contains(ios15LanguageCode($0) ?? "") }
 
                 if !preferred.isEmpty {
                     Section(AppLocalized("Preferred", comment: "Section header for preferred speech languages")) {

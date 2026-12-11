@@ -79,7 +79,7 @@ enum SystemVoiceCatalog {
     static func allowedLanguageCodes() -> Set<String> {
         let appUI: Set<String> = ["de", "en", "fr", "ja", "ko", "ru", "zh"]
         let preferred = Locale.preferredLanguages.compactMap { tag -> String? in
-            Locale(identifier: tag).language.languageCode?.identifier.lowercased()
+            ios15LanguageCode(Locale(identifier: tag))?.lowercased()
         }
         return appUI.union(preferred)
     }
