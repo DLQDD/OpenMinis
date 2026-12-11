@@ -20,6 +20,29 @@ public func ios15LanguageCode(_ locale: Locale) -> String? {
     return locale.languageCode
 }
 
+public func ios15RegionCode(_ locale: Locale) -> String? {
+    if #available(iOS 16.0, *) {
+        return locale.language.region?.identifier
+    }
+    return locale.regionCode
+}
+
+#if IOS15_BUILD
+
+// MARK: - App Intents 相关占位
+
+/// iOS 15 没有 App Intents，快捷指令通知/导航在 15.2 上静默失效。
+public final class NotificationNavigationStore {
+    public static let shared = NotificationNavigationStore()
+    public func markHandled() {}
+    public func takePending() -> String? { nil }
+    public var handledRecently: Bool { false }
+}
+
+public extension Notification.Name {
+    static let openSessionFromIntent = Notification.Name("openSessionFromIntent")
+}
+
 // MARK: - NavigationPath
 
 /// iOS 16 的 NavigationPath。iOS 15 用可哈希值数组模拟，保持 append/count/removeLast 语义。
@@ -27,6 +50,16 @@ public struct NavigationPath: Equatable {
     var storage: [AnyHashable] = []
 
     public init() {}
+
+    public init<S: Sequence>(_ elements: S) where S.Element: Hashable {
+        storage = elements.map { AnyHashable($0) }
+    }
+
+    /// iOS 16 的 `codable`。
+    /// 15.2 构建里不保留路径编码，返回 nil → 依赖它的“恢复上次导航位置”会静默降级。
+    public var codable: NavigationPath.CodableRepresentation? { nil }
+
+    public struct CodableRepresentation: Codable {}
 
     public var count: Int { storage.count }
     public var isEmpty: Bool { storage.isEmpty }
@@ -209,3 +242,5 @@ public struct UnevenRoundedRectangle: Shape {
         RoundedRectangle(cornerRadius: radius, style: .continuous).path(in: rect)
     }
 }
+
+#endif

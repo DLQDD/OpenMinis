@@ -6,6 +6,8 @@
 
 import SwiftUI
 
+#if IOS15_BUILD
+
 // MARK: - 相关枚举
 
 public struct ScrollIndicatorVisibility: Hashable {
@@ -25,6 +27,11 @@ public struct ToolbarPlacement: Hashable {
 }
 
 // MARK: - 滚动 / 列表外观
+
+public extension HorizontalAlignment {
+    /// iOS 16 才有的列表分隔线对齐参考线；iOS 15 用 .leading 兵底。
+    static let listRowSeparatorLeading = HorizontalAlignment.leading
+}
 
 public extension View {
     /// iOS 16 的 lineLimit(_:reservesSpace:)、lineLimit(ClosedRange<Int>)；iOS 15 只保留行数限制。
@@ -157,3 +164,5 @@ public struct ProposedViewSize: Equatable {
         CGSize(width: width ?? size.width, height: height ?? size.height)
     }
 }
+
+#endif

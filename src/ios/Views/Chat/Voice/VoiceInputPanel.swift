@@ -1597,7 +1597,7 @@ enum VoiceLanguages {
             return supported.first { $0.caseInsensitiveCompare(preferred) == .orderedSame }
         }
         // language+region (drops script), e.g. zh-Hans-CN -> zh-CN.
-        if let lang = loc.language.languageCode?.identifier {
+        if let lang = ios15LanguageCode(loc) {
             if let region = loc.region?.identifier {
                 let target = "\(lang)-\(region)"
                 if let hit = supported.first(where: { $0.caseInsensitiveCompare(target) == .orderedSame }) {
@@ -1620,7 +1620,7 @@ enum VoiceLanguages {
         let name = current.localizedString(forIdentifier: code)
             ?? loc.language.languageCode.map { current.localizedString(forLanguageCode: $0.identifier) ?? $0.identifier }
             ?? code
-        let primary = loc.language.languageCode?.identifier ?? String(code.prefix(2))
+        let primary = ios15LanguageCode(loc) ?? String(code.prefix(2))
         let short = primary == "zh" ? "中"
             : primary == "ja" ? "日"
             : primary == "ko" ? "한"

@@ -45,8 +45,8 @@ private struct SpeechLanguagePickerSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                let preferred = filteredLocales.filter { preferredCodes.contains($0.language.languageCode?.identifier ?? "") }
-                let others = filteredLocales.filter { !preferredCodes.contains($0.language.languageCode?.identifier ?? "") }
+                let preferred = filteredLocales.filter { preferredCodes.contains($ios15LanguageCode(0) ?? "") }
+                let others = filteredLocales.filter { !preferredCodes.contains($ios15LanguageCode(0) ?? "") }
 
                 if !preferred.isEmpty {
                     Section(AppLocalized("Preferred", comment: "Section header for preferred speech languages")) {
