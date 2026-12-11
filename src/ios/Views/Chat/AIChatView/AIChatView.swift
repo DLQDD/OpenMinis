@@ -115,7 +115,11 @@ final class CachedViewModel: ObservableObject {
                     await vm?.loadSession()
                 }
             }
+            #if IOS15_BUILD
+            minisLogger.info("🔑DRAFT CachedViewModel.init sessionId=")
+            #else
             minisLogger.info("🔑DRAFT CachedViewModel.init sessionId=\(sessionId) vm=\(cached.vmInstanceId) isNew=\(isNew)")
+            #endif
         } else if let parked = ViewModelCache.shared.takeParkedNewChat(groupId: initialGroupId) {
             // [OpenMinis#433] The new chat the user left with unsent text: pick
             // it up again, text, pasted-text buffer and attachments included.
@@ -746,7 +750,11 @@ struct AIChatView: View {
                     // whether a center-spinner report corresponds to
                     // this overlay or some other ProgressView in the
                     // chat.
+                    #if IOS15_BUILD
+                    minisLogger.warning("[SpinnerTrace] isLoadingSession → ")
+                    #else
                     minisLogger.warning("[SpinnerTrace] isLoadingSession → \(newValue) sid=\(vm.sessionId?.prefix(8) ?? "nil") msgs=\(vm.messages.count)")
+                    #endif
                 }
 
             // Full-screen kernel boot overlay
@@ -1368,7 +1376,11 @@ struct AIChatView: View {
             didSeedInputBarHeight = false
             inputBarHeightDebounce?.cancel()
             inputBarHeightDebounce = nil
+            #if IOS15_BUILD
+            AppLogger(category: "InputBarLayout").info("inputBarHeight re-arm seed on appear (was ")
+            #else
             AppLogger(category: "InputBarLayout").info("inputBarHeight re-arm seed on appear (was \(inputBarHeight))")
+            #endif
             vm.sessionId = sessionId
             vm.draftId = draftId
             vm.remoteDeviceId = remoteDeviceId
@@ -1434,7 +1446,11 @@ struct AIChatView: View {
                     }
                 } else {
                     let reuseStart = CFAbsoluteTimeGetCurrent()
+                    #if IOS15_BUILD
+                    minisLogger.info("🔄SESSION AIChatView.onAppear REUSING cached vm for ")
+                    #else
                     minisLogger.info("🔄SESSION AIChatView.onAppear REUSING cached vm for \(sessionId) isProcessing=\(vm.isProcessing) msgs=\(vm.messages.count)")
+                    #endif
                     // Remount minis for this session (in case another session took over)
                     vm.mountMinis(for: sessionId)
                     // While the user was off this view, an iCloud / LAN
@@ -1469,7 +1485,11 @@ struct AIChatView: View {
                     inputFocused = true
                 }
             }
+            #if IOS15_BUILD
+            minisLogger.info("[Share] AIChatView.onAppear: sessionId=")
+            #else
             minisLogger.info("[Share] AIChatView.onAppear: sessionId=\(sessionId ?? "nil") bufferVersion=\(shareCoordinator.bufferVersion) hasBuffer=\(shareCoordinator.pendingShareBuffer != nil)")
+            #endif
             injectPendingShareIfNeeded()
             injectPendingTransferIfNeeded()
             isChatViewVisible = true
@@ -1499,7 +1519,11 @@ struct AIChatView: View {
         }
         .onChange(of: shareCoordinator.bufferVersion) { newVersion in
             // Warm start: user is already in a session when share arrives
+            #if IOS15_BUILD
+            minisLogger.info("[Share] AIChatView.onChange(bufferVersion)=")
+            #else
             minisLogger.info("[Share] AIChatView.onChange(bufferVersion)=\(newVersion) sessionId=\(sessionId ?? "nil") draftId=\(draftId ?? "nil") hasBuffer=\(shareCoordinator.pendingShareBuffer != nil)")
+            #endif
             injectPendingShareIfNeeded()
         }
         // [T-pop-keyboard-flash-home] Release the keyboard when the pop starts
@@ -1584,7 +1608,11 @@ struct AIChatView: View {
             // the voice cleanup above so a transcript kept there counts.
             ViewModelCache.shared.parkNewChatIfUnsent(vm, groupId: initialGroupId)
             // Capsule auto-shows whenever audio is loaded — no manual activation needed.
+            #if IOS15_BUILD
+            minisLogger.info("🔑DRAFT AIChatView.onDisappear vm=")
+            #else
             minisLogger.info("🔑DRAFT AIChatView.onDisappear vm=\(vm.vmInstanceId) sessionId=\(sessionId ?? "nil") draftId=\(draftId ?? "nil") vm.sessionId=\(vm.sessionId ?? "nil") vm.isProcessing=\(vm.isProcessing)")
+            #endif
         }
         // [T-voice-bg-fg-gap] Structural immunity: while the voice panel is up
         // and the transcript editor is NOT open, there is no legitimate keyboard
@@ -1621,7 +1649,11 @@ struct AIChatView: View {
             let undocked = KeyboardDockRules.isUndocked(keyboardFrame: frame, screenBounds: bounds)
             if undocked != keyboardUndocked {
                 keyboardUndocked = undocked
+                #if IOS15_BUILD
+                AppLogger(category: "InputBarLayout").info("[FloatingKeyboard] keyboard ")
+                #else
                 AppLogger(category: "InputBarLayout").info("[FloatingKeyboard] keyboard \(undocked ? "undocked/floating — composer stays put" : "docked or hidden — normal avoidance") frame=\(frame) screen=\(bounds)")
+                #endif
             }
         }
         // No keyboardWillHide reset on purpose: iPadOS posts a "hide" when the
@@ -1684,7 +1716,11 @@ struct AIChatView: View {
                 if didSeedInputBarHeight,
                    latestH <= 0 || abs(latestH - committedH) > 0.5 {
                     didSeedInputBarHeight = false
+                    #if IOS15_BUILD
+                    AppLogger(category: "InputBarLayout").info("[voice-bgfg] scene active — composer geometry stale (committed=")
+                    #else
                     AppLogger(category: "InputBarLayout").info("[voice-bgfg] scene active — composer geometry stale (committed=\(committedH) latest=\(latestH) lastReport=\(String(format: "%.1f", sinceReport))s ago); re-arming seed so the next callback re-measures")
+                    #endif
                 }
 
                 // [T-voice-inputbar-collapse-selfheal] Re-arming only makes the
@@ -1703,9 +1739,17 @@ struct AIChatView: View {
                     let ticked = inputBarGeometryTick != probeBaseline
                     let age = inputBarLastGeometryAt.map { CFAbsoluteTimeGetCurrent() - $0 } ?? -1
                     if ticked {
+                        #if IOS15_BUILD
+                        AppLogger(category: "InputBarLayout").info("[InputBarHealth] OK after foreground — composer re-reported geometry (h=")
+                        #else
                         AppLogger(category: "InputBarLayout").info("[InputBarHealth] OK after foreground — composer re-reported geometry (h=\(latestInputBarFrameH) committed=\(inputBarHeight))")
+                        #endif
                     } else {
+                        #if IOS15_BUILD
+                        AppLogger(category: "InputBarLayout").error("[InputBarHealth] STALLED — no geometry callback 900ms after foreground. committed=")
+                        #else
                         AppLogger(category: "InputBarLayout").error("[InputBarHealth] STALLED — no geometry callback 900ms after foreground. committed=\(inputBarHeight) latest=\(latestInputBarFrameH) lastReport=\(String(format: "%.1f", age))s ago voice=\(voiceInputActive) editing=\(voiceVM.isEditingTranscript) seeded=\(didSeedInputBarHeight). The composer host is not laying out; expect a blank bottom area. Leaving and re-entering the session rebuilds it.")
+                        #endif
                     }
                 }
                 // [T-voice-bg-fg-gap] Foreground reseal: if we return to a
@@ -1741,7 +1785,11 @@ struct AIChatView: View {
                 if let keyWindow {
                     let hadResponder = keyWindow.endEditing(true)
                     UIView.performWithoutAnimation { keyWindow.layoutIfNeeded() }
+                    #if IOS15_BUILD
+                    AppLogger(category: "InputBarLayout").info("[voice-bgfg] scene ")
+                    #else
                     AppLogger(category: "InputBarLayout").info("[voice-bgfg] scene \(phase == .inactive ? "inactive" : "background") — forced keyboard-dismiss completion (hadResponder=\(hadResponder)) voice=\(voiceInputActive) editing=\(voiceVM.isEditingTranscript)")
+                    #endif
                 }
             }
             if phase != .active, speechManager.state == .recording {
@@ -1828,7 +1876,11 @@ struct AIChatView: View {
                             $0.role == .assistant ? $0.blocks.reduce(0) { $0 + $1.content.count } : nil
                         } ?? 0
                         if lastAssistantLength < 600 {
+                            #if IOS15_BUILD
+                            AppLogger(category: "ContextUsageHint").info("[AutoFocus] +1.5s → inputFocused=true (lastAssistantLength=")
+                            #else
                             AppLogger(category: "ContextUsageHint").info("[AutoFocus] +1.5s → inputFocused=true (lastAssistantLength=\(lastAssistantLength))")
+                            #endif
                             inputFocused = true
                         }
                     }
