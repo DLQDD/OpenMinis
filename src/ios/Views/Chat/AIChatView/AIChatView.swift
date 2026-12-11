@@ -110,7 +110,11 @@ final class CachedViewModel: ObservableObject {
             // (T-inbound-message-cached-vm-stale). Cache HIT only —
             // `isNew` already loads from scratch.
             if !isNew, ViewModelCache.shared.consumeStaleFlag(sessionId: sessionId) {
+                #if IOS15_BUILD
+                minisLogger.info("🔑DRAFT CachedViewModel.init sessionId=")
+                #else
                 minisLogger.info("🔑DRAFT CachedViewModel.init sessionId=\(sessionId) — STALE flag consumed, scheduling reload")
+                #endif
                 Task { @MainActor [weak vm = cached] in
                     await vm?.loadSession()
                 }
@@ -118,19 +122,31 @@ final class CachedViewModel: ObservableObject {
             #if IOS15_BUILD
             minisLogger.info("🔑DRAFT CachedViewModel.init sessionId=")
             #else
+            #if IOS15_BUILD
+            minisLogger.info("🔑DRAFT CachedViewModel.init sessionId=")
+            #else
             minisLogger.info("🔑DRAFT CachedViewModel.init sessionId=\(sessionId) vm=\(cached.vmInstanceId) isNew=\(isNew)")
+            #endif
             #endif
         } else if let parked = ViewModelCache.shared.takeParkedNewChat(groupId: initialGroupId) {
             // [OpenMinis#433] The new chat the user left with unsent text: pick
             // it up again, text, pasted-text buffer and attachments included.
             self.vm = parked
             self.isNew = true
+            #if IOS15_BUILD
+            minisLogger.info("🔑DRAFT CachedViewModel.init DRAFT resumed parked vm=")
+            #else
             minisLogger.info("🔑DRAFT CachedViewModel.init DRAFT resumed parked vm=\(parked.vmInstanceId)")
+            #endif
         } else {
             let draft = ViewModelCache.shared.createDraft()
             self.vm = draft
             self.isNew = true
+            #if IOS15_BUILD
+            minisLogger.info("🔑DRAFT CachedViewModel.init DRAFT vm=")
+            #else
             minisLogger.info("🔑DRAFT CachedViewModel.init DRAFT vm=\(draft.vmInstanceId)")
+            #endif
         }
         // Forward VM's objectWillChange → this wrapper's objectWillChange
         // so that SwiftUI re-renders when any @Published property on `vm` changes.
@@ -753,7 +769,11 @@ struct AIChatView: View {
                     #if IOS15_BUILD
                     minisLogger.warning("[SpinnerTrace] isLoadingSession → ")
                     #else
+                    #if IOS15_BUILD
+                    minisLogger.warning("[SpinnerTrace] isLoadingSession → ")
+                    #else
                     minisLogger.warning("[SpinnerTrace] isLoadingSession → \(newValue) sid=\(vm.sessionId?.prefix(8) ?? "nil") msgs=\(vm.messages.count)")
+                    #endif
                     #endif
                 }
 
@@ -1196,7 +1216,11 @@ struct AIChatView: View {
                           stranded.createdAt == stash.createdAt else { return }
                     // Still sitting in the slot → nobody consumed it.
                     ViewModelCache.pendingTransfer = nil
+                    #if IOS15_BUILD
+                    minisLogger.info("[MoveTo] Transfer to ")
+                    #else
                     minisLogger.info("[MoveTo] Transfer to \(targetId) was never consumed — restoring content to source session")
+                    #endif
                     if vm.inputText.isEmpty {
                         vm.inputText = movedText
                     } else if !movedText.isEmpty {
@@ -1223,7 +1247,11 @@ struct AIChatView: View {
                 ISHTerminalView(sessionId: vm.sessionId, showCloseButton: true, initCommand: terminalInitCommand)
                     .onAppear {
                         if let sid = vm.sessionId {
+                            #if IOS15_BUILD
+                            minisLogger.info("🔍MOUNT Terminal onAppear — re-mounting minis for session ")
+                            #else
                             minisLogger.info("🔍MOUNT Terminal onAppear — re-mounting minis for session \(sid)")
+                            #endif
                             vm.mountMinis(for: sid)
                         } else {
                             minisLogger.info("🔍MOUNT Terminal onAppear — no sessionId, skipping mount")
@@ -1232,7 +1260,11 @@ struct AIChatView: View {
             }
         }
         .fullScreenCover(isPresented: $showCamera, onDismiss: {
+            #if IOS15_BUILD
+            minisLogger.info("[QuickAction] fullScreenCover(camera) onDismiss showCamera=")
+            #else
             minisLogger.info("[QuickAction] fullScreenCover(camera) onDismiss showCamera=\(showCamera)")
+            #endif
         }) {
             // AnyView erases the camera sheet's view tree from the
             // outer body's generic chain. Without it, AIChatView.body's
@@ -1253,7 +1285,11 @@ struct AIChatView: View {
             // into separate View structs (v1.10 follow-up).
             AnyView(
                 CameraPicker { image in
+                    #if IOS15_BUILD
+                    minisLogger.info("[QuickAction] CameraPicker onCapture size=")
+                    #else
                     minisLogger.info("[QuickAction] CameraPicker onCapture size=\(Int(image.size.width))x\(Int(image.size.height))")
+                    #endif
                     vm.addImageAttachment(image)
                 }
                 .ignoresSafeArea()
@@ -1333,7 +1369,11 @@ struct AIChatView: View {
                     vm.addFileAttachment(from: url)
                 }
             case .failure(let error):
+                #if IOS15_BUILD
+                minisLogger.error("File import failed: ")
+                #else
                 minisLogger.error("File import failed: \(error.localizedDescription)")
+                #endif
             }
         }
         // [T-minisurl-wrong-active-session] A draft opened from the UI has
@@ -1369,7 +1409,11 @@ struct AIChatView: View {
             #if IOS15_BUILD
             minisLogger.info("[Share] AIChatView.onChange(bufferVersion)=")
             #else
+            #if IOS15_BUILD
+            minisLogger.info("[Share] AIChatView.onChange(bufferVersion)=")
+            #else
             minisLogger.info("[Share] AIChatView.onChange(bufferVersion)=\(newVersion) sessionId=\(sessionId ?? "nil") draftId=\(draftId ?? "nil") hasBuffer=\(shareCoordinator.pendingShareBuffer != nil)")
+            #endif
             #endif
             injectPendingShareIfNeeded()
         }
@@ -1458,7 +1502,11 @@ struct AIChatView: View {
             #if IOS15_BUILD
             minisLogger.info("🔑DRAFT AIChatView.onDisappear vm=")
             #else
+            #if IOS15_BUILD
+            minisLogger.info("🔑DRAFT AIChatView.onDisappear vm=")
+            #else
             minisLogger.info("🔑DRAFT AIChatView.onDisappear vm=\(vm.vmInstanceId) sessionId=\(sessionId ?? "nil") draftId=\(draftId ?? "nil") vm.sessionId=\(vm.sessionId ?? "nil") vm.isProcessing=\(vm.isProcessing)")
+            #endif
             #endif
         }
         // [T-voice-bg-fg-gap] Structural immunity: while the voice panel is up
@@ -1499,7 +1547,11 @@ struct AIChatView: View {
                 #if IOS15_BUILD
                 AppLogger(category: "InputBarLayout").info("[FloatingKeyboard] keyboard ")
                 #else
+                #if IOS15_BUILD
+                AppLogger(category: "InputBarLayout").info("[FloatingKeyboard] keyboard ")
+                #else
                 AppLogger(category: "InputBarLayout").info("[FloatingKeyboard] keyboard \(undocked ? "undocked/floating — composer stays put" : "docked or hidden — normal avoidance") frame=\(frame) screen=\(bounds)")
+                #endif
                 #endif
             }
         }
@@ -1566,7 +1618,11 @@ struct AIChatView: View {
                     #if IOS15_BUILD
                     AppLogger(category: "InputBarLayout").info("[voice-bgfg] scene active — composer geometry stale (committed=")
                     #else
+                    #if IOS15_BUILD
+                    AppLogger(category: "InputBarLayout").info("[voice-bgfg] scene active — composer geometry stale (committed=")
+                    #else
                     AppLogger(category: "InputBarLayout").info("[voice-bgfg] scene active — composer geometry stale (committed=\(committedH) latest=\(latestH) lastReport=\(String(format: "%.1f", sinceReport))s ago); re-arming seed so the next callback re-measures")
+                    #endif
                     #endif
                 }
 
@@ -1589,13 +1645,21 @@ struct AIChatView: View {
                         #if IOS15_BUILD
                         AppLogger(category: "InputBarLayout").info("[InputBarHealth] OK after foreground — composer re-reported geometry (h=")
                         #else
+                        #if IOS15_BUILD
+                        AppLogger(category: "InputBarLayout").info("[InputBarHealth] OK after foreground — composer re-reported geometry (h=")
+                        #else
                         AppLogger(category: "InputBarLayout").info("[InputBarHealth] OK after foreground — composer re-reported geometry (h=\(latestInputBarFrameH) committed=\(inputBarHeight))")
+                        #endif
                         #endif
                     } else {
                         #if IOS15_BUILD
                         AppLogger(category: "InputBarLayout").error("[InputBarHealth] STALLED — no geometry callback 900ms after foreground. committed=")
                         #else
+                        #if IOS15_BUILD
+                        AppLogger(category: "InputBarLayout").error("[InputBarHealth] STALLED — no geometry callback 900ms after foreground. committed=")
+                        #else
                         AppLogger(category: "InputBarLayout").error("[InputBarHealth] STALLED — no geometry callback 900ms after foreground. committed=\(inputBarHeight) latest=\(latestInputBarFrameH) lastReport=\(String(format: "%.1f", age))s ago voice=\(voiceInputActive) editing=\(voiceVM.isEditingTranscript) seeded=\(didSeedInputBarHeight). The composer host is not laying out; expect a blank bottom area. Leaving and re-entering the session rebuilds it.")
+                        #endif
                         #endif
                     }
                 }
@@ -1635,7 +1699,11 @@ struct AIChatView: View {
                     #if IOS15_BUILD
                     AppLogger(category: "InputBarLayout").info("[voice-bgfg] scene ")
                     #else
+                    #if IOS15_BUILD
+                    AppLogger(category: "InputBarLayout").info("[voice-bgfg] scene ")
+                    #else
                     AppLogger(category: "InputBarLayout").info("[voice-bgfg] scene \(phase == .inactive ? "inactive" : "background") — forced keyboard-dismiss completion (hadResponder=\(hadResponder)) voice=\(voiceInputActive) editing=\(voiceVM.isEditingTranscript)")
+                    #endif
                     #endif
                 }
             }
@@ -1726,7 +1794,11 @@ struct AIChatView: View {
                             #if IOS15_BUILD
                             AppLogger(category: "ContextUsageHint").info("[AutoFocus] +1.5s → inputFocused=true (lastAssistantLength=")
                             #else
+                            #if IOS15_BUILD
+                            AppLogger(category: "ContextUsageHint").info("[AutoFocus] +1.5s → inputFocused=true (lastAssistantLength=")
+                            #else
                             AppLogger(category: "ContextUsageHint").info("[AutoFocus] +1.5s → inputFocused=true (lastAssistantLength=\(lastAssistantLength))")
+                            #endif
                             #endif
                             inputFocused = true
                         }
@@ -1776,7 +1848,11 @@ extension AIChatView {
             #if IOS15_BUILD
             AppLogger(category: "InputBarLayout").info("inputBarHeight re-arm seed on appear (was ")
             #else
+            #if IOS15_BUILD
+            AppLogger(category: "InputBarLayout").info("inputBarHeight re-arm seed on appear (was ")
+            #else
             AppLogger(category: "InputBarLayout").info("inputBarHeight re-arm seed on appear (was \(inputBarHeight))")
+            #endif
             #endif
             vm.sessionId = sessionId
             vm.draftId = draftId
@@ -1828,7 +1904,11 @@ extension AIChatView {
                     // but this view appeared before it completed. Wait for it to finish,
                     // then reload if messages are still empty (objectWillChange may have
                     // fired between old and new CachedViewModel subscriptions).
+                    #if IOS15_BUILD
+                    minisLogger.info("🔄SESSION AIChatView.onAppear WAITING for in-flight load session=")
+                    #else
                     minisLogger.info("🔄SESSION AIChatView.onAppear WAITING for in-flight load session=\(sessionId)")
+                    #endif
                     Task {
                         // Wait for the in-flight load to complete (poll at short intervals)
                         for _ in 0..<20 {
@@ -1837,7 +1917,11 @@ extension AIChatView {
                         }
                         // If messages are still empty after the load completed, retry
                         if vm.messages.isEmpty && !vm.isLoadingSession {
+                            #if IOS15_BUILD
+                            minisLogger.warning("🔄SESSION AIChatView.onAppear RETRY load — messages still empty after in-flight load for ")
+                            #else
                             minisLogger.warning("🔄SESSION AIChatView.onAppear RETRY load — messages still empty after in-flight load for \(sessionId)")
+                            #endif
                             await vm.loadSession()
                         }
                     }
@@ -1846,7 +1930,11 @@ extension AIChatView {
                     #if IOS15_BUILD
                     minisLogger.info("🔄SESSION AIChatView.onAppear REUSING cached vm for ")
                     #else
+                    #if IOS15_BUILD
+                    minisLogger.info("🔄SESSION AIChatView.onAppear REUSING cached vm for ")
+                    #else
                     minisLogger.info("🔄SESSION AIChatView.onAppear REUSING cached vm for \(sessionId) isProcessing=\(vm.isProcessing) msgs=\(vm.messages.count)")
+                    #endif
                     #endif
                     // Remount minis for this session (in case another session took over)
                     vm.mountMinis(for: sessionId)
@@ -1885,7 +1973,11 @@ extension AIChatView {
             #if IOS15_BUILD
             minisLogger.info("[Share] AIChatView.onAppear: sessionId=")
             #else
+            #if IOS15_BUILD
+            minisLogger.info("[Share] AIChatView.onAppear: sessionId=")
+            #else
             minisLogger.info("[Share] AIChatView.onAppear: sessionId=\(sessionId ?? "nil") bufferVersion=\(shareCoordinator.bufferVersion) hasBuffer=\(shareCoordinator.pendingShareBuffer != nil)")
+            #endif
             #endif
             injectPendingShareIfNeeded()
             injectPendingTransferIfNeeded()
