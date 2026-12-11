@@ -332,6 +332,7 @@ struct SubAgentStatChips: View {
 }
 
 /// Leading-aligned wrapping row.
+#if !IOS15_BUILD
 private struct ChipFlow: Layout {
     var spacing: CGFloat = 6
 
@@ -365,6 +366,23 @@ private struct ChipFlow: Layout {
         return (CGSize(width: widest, height: y + rowHeight), origins)
     }
 }
+#else
+/// iOS 15 兜底：不换行的单行 HStack。
+private struct ChipFlow<Content: View>: View {
+    var spacing: CGFloat = 6
+
+    let content: Content
+
+    init(spacing: CGFloat = 6, @ViewBuilder content: () -> Content) {
+        self.spacing = spacing
+        self.content = content()
+    }
+
+    var body: some View {
+        HStack(spacing: spacing) { content }
+    }
+}
+#endif
 
 // MARK: - Collapsible text
 

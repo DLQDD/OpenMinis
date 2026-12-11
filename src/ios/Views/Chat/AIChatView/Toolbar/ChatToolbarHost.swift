@@ -218,8 +218,8 @@ struct ChatToolbarHost<Title: View, Trailing: View>: View, Equatable {
             .allowsHitTesting(false)
             .toolbar {
                 ToolbarItem(placement: .principal) { title() }
-                if showsTrailing {
-                    ToolbarItem(placement: .topBarTrailing) { trailing() }
+                ToolbarItem(placement: .topBarTrailing) {
+                    if showsTrailing { trailing() }
                 }
             }
     }

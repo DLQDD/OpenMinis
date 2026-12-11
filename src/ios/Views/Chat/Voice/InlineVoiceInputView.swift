@@ -780,7 +780,7 @@ struct InlineVoiceInputView: View {
         Group {
         if viewModel.isEditingTranscript {
             // [T-voice-edit-nested-scroll] NO outer ScrollView here.
-            // `TextField(axis: .vertical)` is backed by a UITextView, which IS a
+            // `TextField()` is backed by a UITextView, which IS a
             // UIScrollView. Wrapping it in a SwiftUI ScrollView nested two
             // scrollers: `.fixedSize(vertical:)` asked SwiftUI for the field's
             // full intrinsic height, but the UITextView still clipped itself to
@@ -794,7 +794,7 @@ struct InlineVoiceInputView: View {
             TextField("", text: Binding(
                 get: { viewModel.transcript },
                 set: { viewModel.setTranscript($0); inputText = $0 }
-            ), axis: .vertical)
+            ))
                 .focused($editFocused)
                 .font(.body)
                 .multilineTextAlignment(.center)
@@ -1499,7 +1499,7 @@ private struct InlineMiniWaveform: View {
 //
 // This deliberately does NOT rewrite the transcript editor as a
 // UIViewRepresentable (the spec floated that): the editing branch is a
-// `TextField(axis: .vertical)` whose focus/keyboard lifecycle we have just
+// `TextField()` whose focus/keyboard lifecycle we have just
 // stabilised across several fixes (T-voice-panel-gap-after-edit). Swapping it for
 // a custom UITextView would put all of that at risk for no added signal — the
 // probe below yields the same contentOffset/contentSize facts without touching

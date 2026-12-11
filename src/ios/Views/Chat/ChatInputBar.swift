@@ -71,6 +71,7 @@ struct SwipeToSendHint: View {
 // MARK: - Flow Layout
 
 /// A custom Layout that arranges subviews in a wrapping horizontal flow.
+#if !IOS15_BUILD
 private struct FlowLayout: Layout {
     var hSpacing: CGFloat = 8
     var vSpacing: CGFloat = 8
@@ -153,6 +154,27 @@ private struct FlowLayout: Layout {
         )
     }
 }
+#else
+/// iOS 15 兜底：`Layout` 协议 iOS 16 才有，退化成单行 HStack（不换行）。
+private struct FlowLayout<Content: View>: View {
+    var hSpacing: CGFloat = 8
+    var vSpacing: CGFloat = 8
+
+    let content: Content
+
+    init(hSpacing: CGFloat = 8,
+         vSpacing: CGFloat = 8,
+         @ViewBuilder content: () -> Content) {
+        self.hSpacing = hSpacing
+        self.vSpacing = vSpacing
+        self.content = content()
+    }
+
+    var body: some View {
+        HStack(spacing: hSpacing) { content }
+    }
+}
+#endif
 
 // MARK: - Input Attachment Grid
 

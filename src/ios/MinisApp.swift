@@ -931,7 +931,12 @@ struct MinisApp: App {
                 }
                 lifecycleLog.info("[FileProvider] force-reset snapshot OK files=\(snapshotResult.files) bytes=\(snapshotResult.bytes)")
 
-                NSFileProviderManager.remove(fileProviderDomain, mode: .removeAll) { preservedLocation, removeErr in
+                #if IOS15_BUILD
+                // iOS 15 没有 remove(_:mode:)：跳过强制重置，保留快照，避免数据风险。
+                lifecycleLog.info("[FileProvider] force-reset skipped on iOS 15 (remove(_:mode:) unavailable)")
+                return
+#else
+NSFileProviderManager.remove(fileProviderDomain, mode: .removeAll) { preservedLocation, removeErr in
                     if let removeErr {
                         lifecycleLog.warning("[FileProvider] force-reset remove(.removeAll) failed: \(removeErr.localizedDescription) — leaving snapshot for next try")
                         // Don't bump generation; snapshot stays for next launch.
@@ -987,6 +992,7 @@ struct MinisApp: App {
                         mgr?.signalEnumerator(for: .workingSet) { _ in }
                     }
                 }
+#endif
                 return
             }
 

@@ -329,4 +329,62 @@ public extension View {
     }
 }
 
+
+// MARK: - NavigationSplitView（iPad 两栏）的 iOS 15 兜底：降级为固定宽度 HStack
+
+public struct NavigationSplitViewVisibility: Equatable {
+    public init() {}
+    public static let automatic = NavigationSplitViewVisibility()
+    public static let all = NavigationSplitViewVisibility()
+    public static let doubleColumn = NavigationSplitViewVisibility()
+    public static let detailOnly = NavigationSplitViewVisibility()
+}
+
+public struct NavigationSplitView<Sidebar: View, Detail: View>: View {
+    private let sidebar: Sidebar
+    private let detail: Detail
+
+    public init(columnVisibility: Binding<NavigationSplitViewVisibility> = .constant(.automatic),
+                @ViewBuilder sidebar: () -> Sidebar,
+                @ViewBuilder detail: () -> Detail) {
+        self.sidebar = sidebar()
+        self.detail = detail()
+    }
+
+    public var body: some View {
+        HStack(spacing: 0) {
+            sidebar
+                .frame(width: 320)
+            Divider()
+            detail
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+}
+
+public extension View {
+    func navigationSplitViewColumnWidth(min: CGFloat? = nil,
+                                        ideal: CGFloat? = nil,
+                                        max: CGFloat? = nil) -> some View { self }
+}
+
+// MARK: - 其它零散 iOS 16 API
+
+public extension NavigationLink where Destination == EmptyView {
+    init<V: Hashable>(value: V, @ViewBuilder label: () -> Label) {
+        self.init(destination: EmptyView(), label: label)
+    }
+}
+
+public extension View {
+    func accessibilityActions<Content: View>(@ViewBuilder _ content: () -> Content) -> some View { self }
+}
+
+public extension Color {
+    /// iOS 16 的 `Color.gradient`；15.2 上用单色渐变代替。
+    var gradient: LinearGradient {
+        LinearGradient(colors: [self], startPoint: .top, endPoint: .bottom)
+    }
+}
+
 #endif
