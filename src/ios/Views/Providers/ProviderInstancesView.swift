@@ -498,7 +498,6 @@ private extension ProviderInstancesView {
     /// 每个 provider 类型的 section。单独成方法是为了避开类型检查超时。
     @ViewBuilder
     func providerSection(for type: ProviderType) -> some View {
- type in
                 let instancesOfType = store.instances.filter { $0.providerType == type }
                 if !instancesOfType.isEmpty {
                     Section(type.displayName) {
