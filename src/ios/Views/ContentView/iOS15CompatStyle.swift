@@ -27,10 +27,17 @@ public struct ToolbarPlacement: Hashable {
 // MARK: - 滚动 / 列表外观
 
 public extension View {
-    /// iOS 16 的 lineLimit(_:reservesSpace:)；iOS 15 只保留行数限制。
+    /// iOS 16 的 lineLimit(_:reservesSpace:)、lineLimit(ClosedRange<Int>)；iOS 15 只保留行数限制。
     func lineLimit(_ limit: Int, reservesSpace: Bool) -> some View {
         self.lineLimit(limit)
     }
+
+    func lineLimit(_ limit: ClosedRange<Int>) -> some View {
+        self.lineLimit(limit.upperBound)
+    }
+
+    /// iOS 16 才有 View.fontWeight，iOS 15 忽略。
+    func fontWeight(_ weight: Font.Weight?) -> some View { self }
 
     /// iOS 15 上 Form/List 本来就没有可配置背景，直接忽略。
     func scrollContentBackground(_ visibility: Visibility) -> some View { self }

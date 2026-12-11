@@ -10,6 +10,16 @@
 
 import SwiftUI
 
+// MARK: - Locale 兼容
+
+/// iOS 16 才有 `Locale.language.languageCode`；iOS 15 用已弃用的 `languageCode` 兜底。
+public func ios15LanguageCode(_ locale: Locale) -> String? {
+    if #available(iOS 16.0, *) {
+        return locale.language.languageCode?.identifier
+    }
+    return locale.languageCode
+}
+
 // MARK: - NavigationPath
 
 /// iOS 16 的 NavigationPath。iOS 15 用可哈希值数组模拟，保持 append/count/removeLast 语义。
@@ -32,13 +42,6 @@ public struct NavigationPath: Equatable {
     public static func == (lhs: NavigationPath, rhs: NavigationPath) -> Bool {
         lhs.storage == rhs.storage
     }
-
-    @available(iOS 16.0, *)
-    var swiftUI: SwiftUI.NavigationPath {
-        var path = SwiftUI.NavigationPath()
-        for value in storage { path.append(value) }
-        return path
-    }
 }
 
 // MARK: - NavigationStack
@@ -46,22 +49,22 @@ public struct NavigationPath: Equatable {
 /// iOS 16 的 NavigationStack。iOS 15 用 NavigationView 兜底（列表式导航仍可用）。
 public struct NavigationStack<Content: View>: View {
     private let content: () -> Content
-    private let pathStorage: PathStorage?
+    private let pathBinding: Binding<NavigationPath>?
 
     public init(@ViewBuilder content: @escaping () -> Content) {
         self.content = content
-        self.pathStorage = nil
+        self.pathBinding = nil
     }
 
     public init(path: Binding<NavigationPath>, @ViewBuilder content: @escaping () -> Content) {
         self.content = content
-        self.pathStorage = PathStorage(binding: path)
+        self.pathBinding = path
     }
 
     public var body: some View {
         if #available(iOS 16.0, *) {
-            if let storage = pathStorage {
-                SwiftUI.NavigationStack(path: storage.binding) { content() }
+            if let pathBinding {
+                SwiftUI.NavigationStack(path: Self.swiftUIPath(pathBinding)) { content() }
             } else {
                 SwiftUI.NavigationStack { content() }
             }
@@ -70,23 +73,20 @@ public struct NavigationStack<Content: View>: View {
                 .navigationViewStyle(.stack)
         }
     }
-}
 
-/// 把本模块的 NavigationPath 双向桥接到 SwiftUI.NavigationPath。
-@available(iOS 16.0, *)
-private struct PathStorage {
-    let binding: Binding<SwiftUI.NavigationPath>
-
-    init(binding: Binding<NavigationPath>) {
-        let get: () -> SwiftUI.NavigationPath = {
-            if #available(iOS 16.0, *) { return binding.wrappedValue.swiftUI }
-            return SwiftUI.NavigationPath()
-        }
-        let set: (SwiftUI.NavigationPath) -> Void = { _ in
-            // SwiftUI 只在用户手势 pop 时回写；iOS 15 分支不会走到这里。
-            binding.wrappedValue.removeLast(binding.wrappedValue.count)
-        }
-        self.binding = Binding(get: get, set: set)
+    /// 只在 iOS 16+ 的运行时分支里使用。
+    @available(iOS 16.0, *)
+    private static func swiftUIPath(_ binding: Binding<NavigationPath>) -> Binding<SwiftUI.NavigationPath> {
+        Binding<SwiftUI.NavigationPath>(
+            get: {
+                var path = SwiftUI.NavigationPath()
+                for value in binding.wrappedValue.storage { path.append(value) }
+                return path
+            },
+            set: { _ in
+                // SwiftUI 仅在用户手势返回时回写；iOS 15 分支不会走到这里。
+            }
+        )
     }
 }
 
@@ -133,16 +133,6 @@ public extension LabeledContent where Label == Text, Content == Text {
     init<S: StringProtocol, V: CustomStringConvertible>(_ title: S, value: V) {
         self.init(content: { Text(value.description) }, label: { Text(title) })
     }
-}
-
-// MARK: - Locale 兼容
-
-/// iOS 16 才有 `Locale.language.languageCode`；iOS 15 用已弃用的 `languageCode` 兵底。
-public func ios15LanguageCode(_ locale: Locale) -> String? {
-    if #available(iOS 16.0, *) {
-        return locale.language.languageCode?.identifier
-    }
-    return locale.languageCode
 }
 
 // MARK: - presentationDetents / presentationDragIndicator
