@@ -1,3 +1,5 @@
+// iOS 15 build: App Intents 框架不存在，整文件停用。
+#if !IOS15_BUILD
 import AppIntents
 import Foundation
 
@@ -70,3 +72,4 @@ struct SaveEnvVarIntent: AppIntent {
         return .result(value: key, dialog: IntentDialog(stringLiteral: message))
     }
 }
+#endif

@@ -1,3 +1,5 @@
+// iOS 15 build: App Intents 框架不存在，整文件停用。
+#if !IOS15_BUILD
 import AppIntents
 import Foundation
 
@@ -26,3 +28,4 @@ struct ListSessionsIntent: AppIntent {
         return .result(value: lines.joined(separator: "\n"))
     }
 }
+#endif
