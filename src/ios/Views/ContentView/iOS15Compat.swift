@@ -29,7 +29,7 @@ public struct NavigationPath: Equatable {
         storage.removeLast(min(k, storage.count))
     }
 
-    static func == (lhs: NavigationPath, rhs: NavigationPath) -> Bool {
+    public static func == (lhs: NavigationPath, rhs: NavigationPath) -> Bool {
         lhs.storage == rhs.storage
     }
 
@@ -73,6 +73,7 @@ public struct NavigationStack<Content: View>: View {
 }
 
 /// 把本模块的 NavigationPath 双向桥接到 SwiftUI.NavigationPath。
+@available(iOS 16.0, *)
 private struct PathStorage {
     let binding: Binding<SwiftUI.NavigationPath>
 
@@ -126,12 +127,22 @@ public extension LabeledContent where Label == Text {
 
 public extension LabeledContent where Label == Text, Content == Text {
     init<V: CustomStringConvertible>(_ titleKey: LocalizedStringKey, value: V) {
-        self.init({ Text(value.description) }, { Text(titleKey) })
+        self.init(content: { Text(value.description) }, label: { Text(titleKey) })
     }
 
     init<S: StringProtocol, V: CustomStringConvertible>(_ title: S, value: V) {
-        self.init({ Text(value.description) }, { Text(title) })
+        self.init(content: { Text(value.description) }, label: { Text(title) })
     }
+}
+
+// MARK: - Locale 兼容
+
+/// iOS 16 才有 `Locale.language.languageCode`；iOS 15 用已弃用的 `languageCode` 兵底。
+public func ios15LanguageCode(_ locale: Locale) -> String? {
+    if #available(iOS 16.0, *) {
+        return locale.language.languageCode?.identifier
+    }
+    return locale.languageCode
 }
 
 // MARK: - presentationDetents / presentationDragIndicator

@@ -368,11 +368,15 @@ struct MinisApp: App {
                     // appearance after the first is a no-op.
                     ConfigRegistry.shared.registerBuiltinsIfNeeded()
                     // Register notification delegate for shortcut task tap-to-open
+                    #if !IOS15_BUILD
                     ShortcutNotificationDelegate.shared.register()
+                    #endif
                     // Register App Shortcuts with the system so Siri and Spotlight discover them
+                    #if !IOS15_BUILD
                     if #available(iOS 17.0, *) {
                         MinisShortcutsProvider.updateAppShortcutParameters()
                     }
+                    #endif
                     // Start logging if previously enabled
                     LoggingManager.shared.startIfEnabled()
                     // HangFix(2026-05-14) — always-on hang detector. Was
@@ -604,7 +608,9 @@ struct MinisApp: App {
                 // against ChatStore whether each orphan actually completed before
                 // warning. Wrapped in a Task so scenePhase handling stays
                 // synchronous; the scan is advisory and nothing below depends on it.
+                #if !IOS15_BUILD
                 Task { await ShortcutRunTracker.checkPendingOnForeground() }
+                #endif
                 AgentLiveActivityManager.shared.cleanupStaleActivities(source: "scenePhase.active")
                 // [T-ios-live-activity-soft-finish] If a completed task's Live
                 // Activity is lingering (soft-finished, awaiting the user), the
@@ -749,10 +755,15 @@ struct MinisApp: App {
 
     // MARK: - FileProvider
 
-    private static let fileProviderDomain = NSFileProviderDomain(
-        identifier: NSFileProviderDomainIdentifier("com.openminis.app.files"),
-        displayName: "Minis"
-    )
+    private static let fileProviderDomain: NSFileProviderDomain = {
+        let identifier = NSFileProviderDomainIdentifier("com.openminis.app.files")
+        if #available(iOS 16.0, *) {
+            return NSFileProviderDomain(identifier: identifier, displayName: "Minis")
+        }
+        return NSFileProviderDomain(identifier: identifier,
+                                    displayName: "Minis",
+                                    pathRelativeToDocumentStorage: "")
+    }()
 
     /// Bumped when we need to force-rebuild the FileProvider domain on next launch
     /// (e.g. after a bug where iOS Files ended up paused and only a full

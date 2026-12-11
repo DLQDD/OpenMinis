@@ -61,7 +61,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         // app then falls through to the Launch Session preference and opens
         // the wrong (new) session. The .onAppear registration in MinisApp
         // remains as an idempotent backstop.
+        #if !IOS15_BUILD
         ShortcutNotificationDelegate.shared.register()
+        #endif
         // [T-user-ask] Register the answer categories and lifecycle observers
         // before any notification response can arrive, then resume any ask
         // left behind by a killed process (§12.4).
