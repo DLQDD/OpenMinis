@@ -1351,7 +1351,10 @@ struct AIChatView: View {
             // [T-always-on] This is the chat on screen now.
             AlwaysOnController.shared.chatAppeared(key: vm.sessionId ?? vm.draftId)
             let sinceInit = (CFAbsoluteTimeGetCurrent() - AIChatViewModel.onAppearTimestamp) * 1000
-            minisLogger.info("[SessionLoad] onAppear T+\(String(format: "%.0f", sinceInit))ms isNew=\(cached.isNew) msgs=\(vm.messages.count)")
+            let sinceInitMs = String(format: "%.0f", sinceInit)
+            let isNewText = String(cached.isNew)
+            let msgCountText = String(vm.messages.count)
+            minisLogger.info("[SessionLoad] onAppear T+" + sinceInitMs + "ms isNew=" + isNewText + " msgs=" + msgCountText)
             // [T-inputbar-stale-across-reentry] Re-arm the leading-edge seed on
             // EVERY appear. AIChatView is keyed `.id(sessionId)` in ContentView,
             // so re-entering the SAME session reuses the same SwiftUI identity

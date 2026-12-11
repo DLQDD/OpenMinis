@@ -28,34 +28,7 @@ struct ProviderInstancesView: View {
             // visibility"). Pure-voice vendors (ElevenLabs etc.) still appear here
             // too; they just have no usable text models, which is expected.
             ForEach(ProviderType.allCases, id: \.self) { type in
-                let instancesOfType = store.instances.filter { $0.providerType == type }
-                if !instancesOfType.isEmpty {
-                    Section(type.displayName) {
-                        ForEach(instancesOfType) { instance in
-                            NavigationLink {
-                                ProviderInstanceDetailView(instanceId: instance.id)
-                            } label: {
-                                InstanceRow(instance: instance)
-                            }
-                            // [T-provider-group-swipe-actions] Swipe actions and
-                            // `.onMove` coexist without extra work: UIKit routes a
-                            // horizontal drag to the row's swipe actions and a
-                            // vertical one to the reorder engine, and in edit mode
-                            // the drag handles take over entirely. No custom
-                            // gesture is introduced here precisely so that
-                            // arbitration stays UIKit's.
-                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                ProviderRowSwipeActions(
-                                    onDelete: { pendingDeleteInstance = instance },
-                                    onEdit: { editingInstanceId = instance.id }
-                                )
-                            }
-                        }
-                        .onMove { source, destination in
-                            moveInstances(in: type, from: source, to: destination)
-                        }
-                    }
-                }
+                providerSection(for: type)
             }
             // [T-mimo-shadow-voice] Voice Services = a read-only SHADOW view of any
             // instance that has audio-modality models, FOLDED by base URL so two
@@ -517,5 +490,43 @@ private struct ProviderRowSwipeActions: View {
             }
             .tint(.blue)
         }
+    }
+}
+
+
+private extension ProviderInstancesView {
+    /// 每个 provider 类型的 section。单独成方法是为了避开类型检查超时。
+    @ViewBuilder
+    func providerSection(for type: ProviderType) -> some View {
+ type in
+                let instancesOfType = store.instances.filter { $0.providerType == type }
+                if !instancesOfType.isEmpty {
+                    Section(type.displayName) {
+                        ForEach(instancesOfType) { instance in
+                            NavigationLink {
+                                ProviderInstanceDetailView(instanceId: instance.id)
+                            } label: {
+                                InstanceRow(instance: instance)
+                            }
+                            // [T-provider-group-swipe-actions] Swipe actions and
+                            // `.onMove` coexist without extra work: UIKit routes a
+                            // horizontal drag to the row's swipe actions and a
+                            // vertical one to the reorder engine, and in edit mode
+                            // the drag handles take over entirely. No custom
+                            // gesture is introduced here precisely so that
+                            // arbitration stays UIKit's.
+                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                ProviderRowSwipeActions(
+                                    onDelete: { pendingDeleteInstance = instance },
+                                    onEdit: { editingInstanceId = instance.id }
+                                )
+                            }
+                        }
+                        .onMove { source, destination in
+                            moveInstances(in: type, from: source, to: destination)
+                        }
+                    }
+                }
+            
     }
 }
