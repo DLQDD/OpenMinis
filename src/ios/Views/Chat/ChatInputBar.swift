@@ -159,14 +159,17 @@ private struct FlowLayout: Layout {
 private struct FlowLayout<Content: View>: View {
     var hSpacing: CGFloat = 8
     var vSpacing: CGFloat = 8
+    var alignment: HorizontalAlignment = .leading
 
     let content: Content
 
     init(hSpacing: CGFloat = 8,
          vSpacing: CGFloat = 8,
+         alignment: HorizontalAlignment = .leading,
          @ViewBuilder content: () -> Content) {
         self.hSpacing = hSpacing
         self.vSpacing = vSpacing
+        self.alignment = alignment
         self.content = content()
     }
 
@@ -693,6 +696,7 @@ private struct AttachmentPreviewView: UIViewControllerRepresentable {
 
 // MARK: - Video File Transferable (for PhotosPicker video export)
 
+#if !IOS15_BUILD
 struct VideoFileTransferable: Transferable {
     let url: URL
 
@@ -708,6 +712,12 @@ struct VideoFileTransferable: Transferable {
         }
     }
 }
+#else
+/// iOS 15 没有 CoreTransferable：保留类型以维持调用点，实际不可导出。
+struct VideoFileTransferable {
+    let url: URL
+}
+#endif
 
 // MARK: - Camera Picker (UIImagePickerController wrapper)
 

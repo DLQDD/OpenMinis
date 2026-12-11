@@ -269,7 +269,11 @@ private struct LogTextView: UIViewRepresentable {
     let text: String
 
     func makeUIView(context: Context) -> UITextView {
+#if IOS15_BUILD
+        let textView = UITextView()
+#else
         let textView = UITextView(usingTextLayoutManager: true)
+#endif
         textView.isEditable = false
         textView.isSelectable = true
         textView.backgroundColor = .clear
