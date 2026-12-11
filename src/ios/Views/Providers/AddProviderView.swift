@@ -342,6 +342,9 @@ struct AddProviderView: View {
             .interactiveDismissDisabled()
         }
         .sheet(isPresented: $showKimiLogin) {
+#if IOS15_BUILD
+            EmptyView()
+#else
             // [T-kimi-oauth] RFC 8628 device-code login. On success, mark the
             // OAuth step done + surface the masked token, matching startOAuth().
             KimiDeviceLoginSheet(instanceId: pendingInstanceId) { success in
@@ -351,8 +354,12 @@ struct AddProviderView: View {
                     pendingOAuthDone = true
                 }
             }
+        #endif
         }
         .sheet(isPresented: $showCopilotLogin) {
+#if IOS15_BUILD
+            EmptyView()
+#else
             // [T-copilot-provider] Device-code login, gated behind the risk
             // notice inside the sheet.
             CopilotDeviceLoginSheet(instanceId: pendingInstanceId) { success in
@@ -362,6 +369,7 @@ struct AddProviderView: View {
                     pendingOAuthDone = true
                 }
             }
+        #endif
         }
         .fileImporter(isPresented: $showImportFile, allowedContentTypes: [.json]) { result in
             handleImport(result)

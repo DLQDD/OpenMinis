@@ -1,3 +1,18 @@
+#if IOS15_BUILD
+// iOS 15.2 没有 WeatherKit：天气卸载功能整体降级，返回错误由上层回退到网络源。
+import Foundation
+
+@objc public class WeatherOffloadBridge: NSObject {
+    @objc public static func fetchWeather(
+        forLatitude lat: Double,
+        longitude lng: Double,
+        completion: @escaping (NSDictionary?, Error?) -> Void
+    ) {
+        completion(nil, NSError(domain: "MinisWeather", code: -1,
+                                userInfo: [NSLocalizedDescriptionKey: "WeatherKit requires iOS 16 or newer"]))
+    }
+}
+#else
 //
 //  WeatherOffloadBridge.swift
 //  MinisApp
@@ -207,3 +222,5 @@ import CoreLocation
         }
     }
 }
+
+#endif

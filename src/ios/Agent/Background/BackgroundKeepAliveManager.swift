@@ -974,10 +974,14 @@ final class BackgroundKeepAliveManager: NSObject, ObservableObject, CLLocationMa
     private func refreshActiveTaskBadge(sessions: Set<String>, enabled: Bool) {
         let total = AppBadge.total(runningSessions: sessions.count, notificationsEnabled: enabled,
                                    unseenNotifications: unseenBadgeCount)
-        UNUserNotificationCenter.current().setBadgeCount(total) { err in
-            if let err {
-                logger.error("[Badge] setBadgeCount failed: \(err.localizedDescription)")
+        if #available(iOS 16.0, *) {
+            UNUserNotificationCenter.current().setBadgeCount(total) { err in
+                if let err {
+                    logger.error("[Badge] setBadgeCount failed: \(err.localizedDescription)")
+                }
             }
+        } else {
+            UIApplication.shared.applicationIconBadgeNumber = total
         }
     }
 

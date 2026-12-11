@@ -87,6 +87,9 @@ struct ProviderInstanceDetailView: View {
             ModelEntryDetailSheet(entry: entry)
         }
         .sheet(isPresented: $showCopilotLogin) {
+#if IOS15_BUILD
+            EmptyView()
+#else
             if let instance = instance {
                 // [T-copilot-provider] Device-code sheet, same post-sign-in
                 // model reconcile as Kimi — the catalog is empty until the
@@ -98,8 +101,12 @@ struct ProviderInstanceDetailView: View {
                     }
                 }
             }
+        #endif
         }
         .sheet(isPresented: $showKimiLogin) {
+#if IOS15_BUILD
+            EmptyView()
+#else
             if let instance = instance {
                 KimiDeviceLoginSheet(instanceId: instance.id) { success in
                     oauthRefreshTrigger.toggle()
@@ -114,6 +121,7 @@ struct ProviderInstanceDetailView: View {
                     }
                 }
             }
+        #endif
         }
         .sheet(isPresented: $showManualTokenInput) {
             NavigationStack {

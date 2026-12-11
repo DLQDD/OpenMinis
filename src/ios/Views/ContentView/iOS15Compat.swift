@@ -399,4 +399,17 @@ public extension Color {
     }
 }
 
+
+// MARK: - 被排除的 App Intents 类型的最小替身
+
+/// 原 `SendPromptIntent` 的响应抽取工具；iOS 15 构建里 App Intents 整体停用。
+public enum SendPromptIntent {
+    public static func extractResponseText<T>(from session: T) -> String { "" }
+}
+
+/// 快捷指令通知的分类常量。
+public enum ShortcutNotification {
+    public static let categoryId = "minis.shortcut"
+}
+
 #endif

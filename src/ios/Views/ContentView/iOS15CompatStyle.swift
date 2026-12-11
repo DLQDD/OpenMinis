@@ -24,6 +24,11 @@ public struct ToolbarPlacement: Hashable {
     public static let bottomBar = ToolbarPlacement(raw: "bottomBar")
     public static let navigationBar = ToolbarPlacement(raw: "navigationBar")
     public static let tabBar = ToolbarPlacement(raw: "tabBar")
+    public static let topBarLeading = ToolbarPlacement(raw: "topBarLeading")
+    public static let topBarTrailing = ToolbarPlacement(raw: "topBarTrailing")
+    public static let confirmationAction = ToolbarPlacement(raw: "confirmationAction")
+    /// iOS 16 的溢出菜单槽位；15.2 上并回默认位置。
+    public static let secondaryAction = ToolbarPlacement(raw: "secondaryAction")
 }
 
 // MARK: - 滚动 / 列表外观

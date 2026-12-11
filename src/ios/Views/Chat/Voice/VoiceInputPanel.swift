@@ -1598,7 +1598,7 @@ enum VoiceLanguages {
         }
         // language+region (drops script), e.g. zh-Hans-CN -> zh-CN.
         if let lang = ios15LanguageCode(loc) {
-            if let region = loc.region?.identifier {
+            if let region = ios15RegionCode(loc) {
                 let target = "\(lang)-\(region)"
                 if let hit = supported.first(where: { $0.caseInsensitiveCompare(target) == .orderedSame }) {
                     return hit
