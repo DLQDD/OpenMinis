@@ -50,10 +50,6 @@ public extension View {
                             action: @escaping ([T], CGPoint) -> Bool,
                             isTargeted: @escaping (Bool) -> Void = { _ in }) -> some View { self }
 
-    func onGeometryChange<T: Equatable>(for type: T.Type,
-                                        of transform: @escaping (GeometryProxy) -> T,
-                                        action: @escaping (T) -> Void) -> some View { self }
-
     func bold() -> some View { self }
 }
 

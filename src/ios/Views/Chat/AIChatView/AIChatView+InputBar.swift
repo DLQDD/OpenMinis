@@ -180,6 +180,12 @@ extension AIChatView {
             .frame(maxWidth: maxContentWidth)
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
+            #if IOS15_BUILD
+            // iOS 15 上这个页面（NavigationView push 进来的）底部安全区算不对，
+            // 输入栏会往屏幕下沿外多伸出一截，表现为“对话框最下面被挡住”。
+            // 量出伸出多少就抬多少；安全区本来就对时它会算出 0，什么也不做。
+            .modifier(IOS15BottomClamp())
+            #endif
             // [T-ios-geometry-observer-crash] onGeometryChange replaces the
             // GeometryReader scaffold (async-renderer SIGTRAP — see the
             // floating-bar site). Fires with the initial value too, so the

@@ -135,6 +135,95 @@ public struct NavigationStack<Content: View>: View {
     }
 }
 
+// MARK: - onGeometryChange（iOS 18）在 15 上的等价实现
+
+/// `onGeometryChange` 是 iOS 18 才有的。它在 App 里不是装饰，而是量尺寸的命脉：
+/// 输入栏高度（消息列表底部 inset 跟着它）、底部按钮行宽度、附件网格高度
+/// 全靠它。空实现会让 `inputBarHeight` 永远为 0——表现就是消息被输入栏盖住。
+/// 这里用经典的 GeometryReader + PreferenceKey 等价实现（iOS 13 就支持）。
+public struct IOS15GeometryPreference<T: Equatable>: PreferenceKey {
+    public static var defaultValue: T? { nil }
+    public static func reduce(value: inout T?, nextValue: () -> T?) {
+        if let next = nextValue() { value = next }
+    }
+}
+
+public struct IOS15GeometryObserver<T: Equatable>: ViewModifier {
+    let transform: (GeometryProxy) -> T
+    let action: (T) -> Void
+    @State private var last: T?
+
+    public init(transform: @escaping (GeometryProxy) -> T, action: @escaping (T) -> Void) {
+        self.transform = transform
+        self.action = action
+    }
+
+    public func body(content: Content) -> some View {
+        content
+            .background(
+                GeometryReader { proxy in
+                    Color.clear.preference(key: IOS15GeometryPreference<T>.self,
+                                           value: transform(proxy))
+                }
+            )
+            .onPreferenceChange(IOS15GeometryPreference<T>.self) { value in
+                guard let value else { return }
+                if last == value { return }
+                last = value
+                action(value)
+            }
+    }
+}
+
+public extension View {
+    func onGeometryChange<T: Equatable>(for type: T.Type,
+                                        of transform: @escaping (GeometryProxy) -> T,
+                                        action: @escaping (T) -> Void) -> some View {
+        modifier(IOS15GeometryObserver(transform: transform, action: action))
+    }
+}
+
+// MARK: - 输入栏底部自动让位
+
+/// iOS 15 上这个页面（通过 NavigationView push 进来）底部安全区算得不对，
+/// 输入栏会往屏幕下沿外面多伸出一截（真机反馈：“对话框最下面被挡住”）。
+/// 这个修饰符量一下自己是不是伸出了窗口，伸多少就往上抬多少——
+/// 没伸出就是 0，所以安全区本来就对的情况下它什么也不做。
+public struct IOS15BottomClamp: ViewModifier {
+    @State private var lift: CGFloat = 0
+
+    public init() {}
+
+    private var windowBottom: CGFloat {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let win = scenes.compactMap { scene in
+            scene.windows.first(where: { $0.isKeyWindow }) ?? scene.windows.first
+        }.first
+        return win?.bounds.maxY ?? UIScreen.main.bounds.maxY
+    }
+
+    private func recompute(_ proxy: GeometryProxy) {
+        // 只在“还没抬升”时量一次：抬升会改变自己的 maxY，
+        // 连续测量会自激振荡（抬 → 不溢出 → 放下 → 又溢出）。
+        guard lift == 0 else { return }
+        let overflow = proxy.frame(in: .global).maxY - windowBottom
+        let next = max(0, min(overflow, 120))
+        if next > 0.5 { lift = next }
+    }
+
+    public func body(content: Content) -> some View {
+        content
+            .padding(.bottom, lift)
+            .background(
+                GeometryReader { proxy in
+                    Color.clear
+                        .onAppear { recompute(proxy) }
+                        .onChange(of: proxy.frame(in: .global).maxY) { _ in recompute(proxy) }
+                }
+            )
+    }
+}
+
 // MARK: - iOS 15 的“真”导航
 
 /// iOS 15 没有 `NavigationStack`，兼容层里的 `navigationDestination(for:)`
