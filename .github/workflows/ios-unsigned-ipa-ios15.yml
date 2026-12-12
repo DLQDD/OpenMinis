@@ -13,7 +13,9 @@ on:
         default: ""
   schedule:
     # 每 15 分钟重试一次：macOS runner 容量随时段波动，拿不到 runner 时会被取消
-    - cron: '*/15 * * * *'
+    # 早先每 15 分钟一次 + 反复排队取消，疑似触发了 GitHub 对该仓库
+    # Actions 的自动封禁，改成 2 小时一次。
+    - cron: '0 */2 * * *'
 
 permissions:
   contents: read
