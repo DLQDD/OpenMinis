@@ -41,9 +41,34 @@ extension ContentView {
     // MARK: - Stack Layout (iPhone / narrow window)
 
     var stackLayout: some View {
-        NavigationStack(path: $navigationPath) {
+        #if IOS15_BUILD
+        // iOS 15 没有 NavigationStack：兼容层里的 `navigationDestination(for:)`
+        // 是空实现（仅为了能编过），所以 path 变了没人响应——点会话行、
+        // 首次设置的第 3 步、新建聊天按钮全都“没反应”。
+        // 这里改用 NavigationView + 隐藏的 NavigationLink(isActive:)，
+        // 把 navigationPath 栈顶变成一次真正 push；返回/右滑是系统的。
+        return NavigationView {
+            sessionList(useNavigationLinks: true)
+                .background(IOS15StackPushLink(path: $navigationPath) { id in
+                    stackDestination(id)
+                })
+                .navigationBarTitleDisplayMode(.inline)
+        }
+        .navigationViewStyle(.stack)
+        #else
+        return NavigationStack(path: $navigationPath) {
             sessionList(useNavigationLinks: true)
                 .navigationDestination(for: String.self) { id in
+                    stackDestination(id)
+                }
+        }
+        #endif
+    }
+
+    /// 栈顶会话对应的页面。iOS 16 走 `navigationDestination`，
+    /// iOS 15 走 `IOS15StackPushLink`，两边共用同一份实现。
+    @ViewBuilder
+    func stackDestination(_ id: String) -> some View {
                     // `.id(id)` mirrors detailView (iPad): navigationDestination
                     // views are identified by stack depth, not path value, so
                     // replacing the top element in place (menu "New Chat" swaps
@@ -88,8 +113,6 @@ extension ContentView {
                                 HangDetector.mark("chat disappear")  // [T-main-stall-marks]
                             }
                     }
-                }
-        }
     }
 
     // MARK: - Detail View

@@ -135,6 +135,51 @@ public struct NavigationStack<Content: View>: View {
     }
 }
 
+// MARK: - iOS 15 的“真”导航
+
+/// iOS 15 没有 `NavigationStack`，兼容层里的 `navigationDestination(for:)`
+/// 只能写成空实现（不然这些代码根本编不过）。结果是：任何写
+/// `navigationPath` 的地方（点会话行、首次设置的第 3 步、新建聊天按钮）
+/// 都没有任何反应——path 变了，但没人监听它。
+///
+/// 这个视图吊在列表的 background 里，把 path 栈顶变成一次真正的系统 push：
+/// 用的是 iOS 13 就有的 `NavigationLink(isActive:)`，所以返回按钮和
+/// 右滑返回都是系统原生的，AIChatView 一行都不用改。
+public struct IOS15StackPushLink<Destination: View>: View {
+    @Binding private var path: NavigationPath
+    private let destination: (String) -> Destination
+
+    public init(path: Binding<NavigationPath>,
+                @ViewBuilder destination: @escaping (String) -> Destination) {
+        self._path = path
+        self.destination = destination
+    }
+
+    private var top: String? { path.storage.last as? String }
+
+    public var body: some View {
+        NavigationLink(
+            isActive: Binding(
+                get: { top != nil },
+                // 系统返回按钮 / 右滑返回把 isActive 置 false：同步清空 path，
+                // 让 ContentView 的 onChange(of: navigationPath) 照常记录一次 pop。
+                set: { active in
+                    if !active, !path.isEmpty { path.removeLast(path.count) }
+                }),
+            destination: {
+                if let top {
+                    // `.id(top)`：path 栈顶被替换（菜单里的“新建聊天”把
+                    // [current] 换成 [draft]）时强制重建页面，
+                    // 与 iOS 16 下 navigationDestination 的注释同一个原因。
+                    destination(top).id(top)
+                }
+            },
+            label: { EmptyView() }
+        )
+        .hidden()
+    }
+}
+
 // MARK: - LabeledContent
 
 public struct LabeledContent<Label: View, Content: View>: View {
