@@ -428,6 +428,23 @@ public struct UIHostingConfiguration<Content: View>: UIContentConfiguration {
         }
 
         required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+        /// [iOS15_HOSTING_SELFSIZE] iOS 16 的真 `UIHostingConfiguration` 会把
+        /// SwiftUI 内容的真实高度报给 UIKit（消息列表的 cell 自测量
+        /// `contentView.systemLayoutSizeFitting(...)` 全靠它）。这个兜底之前没有
+        /// 任何 sizing 方法，于是 UIKit 拿不到 SwiftUI 内容的高度，只能退回布局的
+        /// 估算值 —— 表现就是：cell 很高但内容是空的（大片空白）、新消息藏在输入栏
+        /// 后面/被导航栏遮住、发完话看不到对话。
+        /// 这里直接问 hosting controller 要“给定宽度下的内容高度”，和 iOS 16 一致。
+        override func systemLayoutSizeFitting(
+            _ targetSize: CGSize,
+            withHorizontalFittingPriority horizontalFittingPriority: UILayoutPriority,
+            verticalFittingPriority: UILayoutPriority
+        ) -> CGSize {
+            let width = targetSize.width > 0 ? targetSize.width : UIScreen.main.bounds.width
+            let fitted = host.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude))
+            return CGSize(width: width, height: max(0, ceil(fitted.height)))
+        }
     }
 }
 
