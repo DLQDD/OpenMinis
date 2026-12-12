@@ -1613,7 +1613,12 @@ struct AIChatView: View {
                 inputBarHealthProbe?.cancel()
                 let probeBaseline = inputBarGeometryTick
                 inputBarHealthProbe = Task { @MainActor in
+                    #if IOS15_BUILD
+                    // iOS 15 没有 Clock.sleep(for:)，退回老的 nanoseconds 版本。
+                    try? await Task.sleep(nanoseconds: 900_000_000)
+                    #else
                     try? await Task.sleep(for: .milliseconds(900))
+                    #endif
                     guard !Task.isCancelled else { return }
                     let ticked = inputBarGeometryTick != probeBaseline
                     let age = inputBarLastGeometryAt.map { CFAbsoluteTimeGetCurrent() - $0 } ?? -1

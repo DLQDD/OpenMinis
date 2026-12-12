@@ -11,6 +11,7 @@
 import SwiftUI
 import UIKit
 import Photos
+import UniformTypeIdentifiers
 
 // MARK: - Locale 兼容
 
@@ -303,6 +304,10 @@ public struct PhotosPickerItem: Hashable {
 
     public let itemIdentifier: String?
 
+    /// iOS 15 上不能真的选照片，这里保持空数组：调用方的
+    /// `supportedContentTypes.contains { $0.conforms(to: .movie) }` 会得到 false（当图片处理）。
+    public var supportedContentTypes: [UTType] { [] }
+
     public init(itemIdentifier: String?) {
         self.itemIdentifier = itemIdentifier
     }
@@ -329,6 +334,22 @@ public struct PhotosPicker<Label: View>: View {
 public struct PhotosPickerFilter: Hashable {
     public static let images = PhotosPickerFilter()
     public static let videos = PhotosPickerFilter()
+
+    public static func any(of filters: [PhotosPickerFilter]) -> PhotosPickerFilter { PhotosPickerFilter() }
+}
+
+public extension View {
+    /// 多选版本（`maxSelectionCount:` 是 iOS 16 API）。
+    /// 注意：参数必须和 SwiftUI 自己的重载区分开——我们的 `PhotosPickerItem`
+    /// 是本模块的遮蔽类型，所以只有这个重载能接受调用方传的数组。
+    func photosPicker(isPresented: Binding<Bool>,
+                      selection: Binding<[PhotosPickerItem]>,
+                      maxSelectionCount: Int? = nil,
+                      matching filter: PhotosPickerFilter? = nil,
+                      photoLibrary: PHPhotoLibrary? = nil,
+                      preferredItemEncoding: PhotosPickerItem.EncodingDisambiguationPolicy = .automatic) -> some View {
+        self
+    }
 }
 
 public extension View {
