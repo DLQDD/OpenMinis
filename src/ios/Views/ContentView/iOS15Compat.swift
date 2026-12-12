@@ -425,6 +425,11 @@ public struct UIHostingConfiguration<Content: View>: UIContentConfiguration {
                 host.view.topAnchor.constraint(equalTo: topAnchor),
                 host.view.bottomAnchor.constraint(equalTo: bottomAnchor),
             ])
+            #if IOS15_BUILD
+            // TEMP-DIAG: 红框 = 这个 cell 的实际边界，用来和黄色文本视图对照。
+            layer.borderColor = UIColor.systemRed.withAlphaComponent(0.8).cgColor
+            layer.borderWidth = 1
+            #endif
         }
 
         required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
