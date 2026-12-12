@@ -550,6 +550,10 @@ struct AIChatView: View {
     @State var missingMinisFileName: String?
 
     var body: some View {
+        bodyTurnObservers
+    }
+
+    private var bodyBase: some View {
         // [T-ios-chat-body-stack-erase] Type-erase the page's content before
         // the ~80-modifier chain below. Most of those modifiers (.sheet,
         // .onChange, .onReceive, .alert, ...) return an opaque `some View`
@@ -997,6 +1001,12 @@ struct AIChatView: View {
             Text(AppLocalized("Messages above this point will be compacted into a summary. This cannot be undone."))
         }
         .offloadPermissionDialog()
+    }
+
+    // iOS 15 工具链下 `body` 的巨型修饰符链会 type-check 超时；
+    // 按语义切成若干段，每段单独求解。修饰符顺序与语义完全不变。
+    private var bodySheetsA: some View {
+        bodyBase
         .environment(\.openMinisURL, OpenMinisURLAction { url in
             handleMinisURLTap(url)
         })
@@ -1152,6 +1162,12 @@ struct AIChatView: View {
         }
         // [T-multi-select-share] debug.chatShare.openPicker opens the picker as a
         // long-press "Share Chat…" would (only the DEBUG RPC posts this).
+    }
+
+    // iOS 15 工具链下 `body` 的巨型修饰符链会 type-check 超时；
+    // 按语义切成若干段，每段单独求解。修饰符顺序与语义完全不变。
+    private var bodySheetsB: some View {
+        bodySheetsA
         .onReceive(NotificationCenter.default.publisher(for: .chatShareDebugOpen)) { note in
             guard let target = note.object as? (sessionId: String, messageId: UUID),
                   target.sessionId == vm.sessionId else { return }
@@ -1259,6 +1275,12 @@ struct AIChatView: View {
                     }
             }
         }
+    }
+
+    // iOS 15 工具链下 `body` 的巨型修饰符链会 type-check 超时；
+    // 按语义切成若干段，每段单独求解。修饰符顺序与语义完全不变。
+    private var bodyMediaCovers: some View {
+        bodySheetsB
         .fullScreenCover(isPresented: $showCamera, onDismiss: {
             #if IOS15_BUILD
             minisLogger.info("[QuickAction] fullScreenCover(camera) onDismiss showCamera=")
@@ -1391,6 +1413,12 @@ struct AIChatView: View {
                 AlwaysOnController.shared.chatKeyChanged(from: vm.draftId, to: newId)
             }
         }
+    }
+
+    // iOS 15 工具链下 `body` 的巨型修饰符链会 type-check 超时；
+    // 按语义切成若干段，每段单独求解。修饰符顺序与语义完全不变。
+    private var bodyLifecycleObservers: some View {
+        bodyMediaCovers
         .onAppear {
             handleOnAppear()
         }
@@ -1502,6 +1530,12 @@ struct AIChatView: View {
         // moment. A stale `true` after the keyboard is gone is harmless (no
         // keyboard, no inset to ignore), and every docked appearance posts a
         // frame change that clears it.
+    }
+
+    // iOS 15 工具链下 `body` 的巨型修饰符链会 type-check 超时；
+    // 按语义切成若干段，每段单独求解。修饰符顺序与语义完全不变。
+    private var bodySceneObservers: some View {
+        bodyLifecycleObservers
         .onChange(of: scenePhase) { phase in
             if phase == .active {
                 // [T-voice-inputbar-fg-stale-debounce] iOS changes safe area
@@ -1672,6 +1706,12 @@ struct AIChatView: View {
             if vm.errorMessage != nil { return .failed }
             return .finished
         }
+    }
+
+    // iOS 15 工具链下 `body` 的巨型修饰符链会 type-check 超时；
+    // 按语义切成若干段，每段单独求解。修饰符顺序与语义完全不变。
+    private var bodyTurnObservers: some View {
+        bodySceneObservers
         .onChange(of: vm.isProcessing) { processing in
             if !processing {
                 // Reply reading is handled INCREMENTALLY during streaming (the
