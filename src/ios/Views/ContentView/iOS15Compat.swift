@@ -316,7 +316,10 @@ public struct PhotosPickerItem: Hashable {
         self.itemIdentifier = raw
     }
 
-    public func loadTransferable(type: Data.Type) async throws -> Data? { nil }
+    /// iOS 16 的 `loadTransferable(type:)` 是泛型（Transferable），
+    /// iOS 15 构建里没有 Transferable，所以做成不约束的泛型占位：
+    /// 任何请求都返回 nil，调用方会走“选图失败”的降级分支。
+    public func loadTransferable<T>(type: T.Type) async throws -> T? { nil }
 }
 
 public struct PhotosPicker<Label: View>: View {
