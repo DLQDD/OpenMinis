@@ -258,6 +258,42 @@ final class SelectableMarkdownTextView: UITextView, UIGestureRecognizerDelegate 
     var isCoalescingRefresh = false
     var coalescedRefreshPending = false
 
+    // MARK: - iOS 15 sizing fallback
+
+    #if IOS15_BUILD
+    /// [iOS15_TEXT_INTRINSIC] SwiftUI 只在 iOS 16+ 才会调用
+    /// `sizeThatFits(_:uiView:context:)`（UIViewRepresentable 的新方法）。
+    /// 15 上它退回去用 UIView 的 `intrinsicContentSize`，而 UITextView 默认
+    /// 报出来的是“不换行的整行文本宽度 + 单行高度” —— 于是每个文本块被摆得
+    /// 比单元格还宽（外层 `.frame(maxWidth: .infinity)` 又把它居中），
+    /// 结果就是正文左右两边一起被切掉、且只露出第一行。
+    ///
+    /// 这里显式接管：宽度返回 `noIntrinsicMetric`（SwiftUI 就会把单元格的
+    /// 可用宽度整个给它），高度按实际宽度量一次并缓存。
+    var ios15IntrinsicHeight: CGFloat = 0
+    var ios15MeasuredWidth: CGFloat = 0
+
+    override var intrinsicContentSize: CGSize {
+        CGSize(width: UIView.noIntrinsicMetric, height: ios15IntrinsicHeight)
+    }
+
+    /// 由 `+Layout.layoutSubviews` 在每次布局后调用：宽度变了就重量一次高度。
+    /// 自身带宽度去重，避免 `invalidateIntrinsicContentSize()` → 重新布局
+    /// → 再次调用 的自激循环。
+    func ios15RefreshIntrinsicHeight() {
+        let width = bounds.width
+        guard width > 0 else { return }
+        let widthChanged = abs(width - ios15MeasuredWidth) > 0.5
+        guard widthChanged || ios15IntrinsicHeight <= 0 else { return }
+        ios15MeasuredWidth = width
+        let height = sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
+        guard abs(height - ios15IntrinsicHeight) > 0.5 else { return }
+        ios15IntrinsicHeight = height
+        invalidateIntrinsicContentSize()
+        invalidateCellSizeIfNeeded()
+    }
+    #endif
+
     init() {
         // Use TextKit 1 for reliable NSLayoutManager overrides
         let textStorage = NSTextStorage()

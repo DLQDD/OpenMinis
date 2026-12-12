@@ -92,6 +92,12 @@ extension SelectableMarkdownTextView {
         }
         super.layoutSubviews()
 
+        #if IOS15_BUILD
+        // [iOS15_TEXT_INTRINSIC] 见 SelectableMarkdownTextView.intrinsicContentSize：
+        // 15 上 SwiftUI 用 intrinsicContentSize 排版，高度必须在这里按真实宽度量一次。
+        ios15RefreshIntrinsicHeight()
+        #endif
+
         // UIKit clamps textContainer.size.height to the view's bounds during
         // layout. For a non-scrolling text view (isScrollEnabled=false), this
         // causes NSLayoutManager to exclude text that extends beyond the
