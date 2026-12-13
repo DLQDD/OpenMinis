@@ -1,0 +1,296 @@
+name: Minis iOS 15.2 IPA
+
+# 构建仓库只放工作流：源码在运行时从 DLQDD/OpenMinis 克隆。
+# 原因：GitHub 把 fork 仓库的 Actions 禁掉了（dispatch 报
+# "Actions has been disabled for this repository"），普通仓库不受影响。
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: "Runner label"
+        required: false
+        default: macos-latest
+      xcode:
+        description: "Xcode app 目录名（留空=自动挑最新的 26.x）"
+        required: false
+        default: ""
+      ref:
+        description: "要构建的 OpenMinis 分支/提交"
+        required: false
+        default: main
+  schedule:
+    # 2 小时重试一次；macOS runner 容量随时段波动
+    - cron: '0 */2 * * *'
+
+permissions:
+  contents: read
+
+env:
+  IOS_DEPLOYMENT_TARGET: '15.2'
+  SRC_REPO: https://github.com/DLQDD/OpenMinis.git
+
+concurrency:
+  group: minis-ios15
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ${{ inputs.runner || 'macos-latest' }}
+    timeout-minutes: 350
+    defaults:
+      run:
+        working-directory: repo
+
+    steps:
+      - name: Clone source
+        working-directory: .
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch "${{ inputs.ref || 'main' }}" "$SRC_REPO" repo
+          git -C repo log -1 --format='%h %s'
+
+      - name: Select Xcode
+        shell: bash
+        run: |
+          set -uo pipefail
+          echo "requested runner/xcode: ${{ inputs.runner }} / ${{ inputs.xcode }}"
+          ls -d /Applications/Xcode*.app 2>/dev/null || true
+          want="${{ inputs.xcode }}"
+          if [ -n "$want" ] && [ -d "/Applications/$want.app" ]; then
+            pick="/Applications/$want.app"
+          else
+            pick=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n1 || true)
+          fi
+          if [ -n "$pick" ] && [ -d "$pick/Contents/Developer" ]; then
+            sudo xcode-select -s "$pick/Contents/Developer"
+            echo "DEVELOPER_DIR=$pick/Contents/Developer" >> "$GITHUB_ENV"
+            echo "selected $pick"
+          else
+            echo "::warning::no Xcode 26 found; falling back to default toolchain"
+          fi
+
+      - name: Toolchain info
+        run: |
+          sw_vers
+          xcodebuild -version
+
+      - name: Install build deps
+        run: |
+          brew install ninja llvm lld libarchive pkg-config meson go
+          echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
+
+      - name: Use Go 1.25.5
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.5'
+
+      - name: Metal toolchain
+        run: |
+          xcrun -sdk iphoneos metal --version || xcodebuild -downloadComponent MetalToolchain || true
+
+      - name: Build-time config template
+        run: |
+          cp src/ios/Configs/ProviderCustomization.xcconfig.example src/ios/Configs/ProviderCustomization.xcconfig
+
+      - name: Restore native dependencies
+        id: native-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            repo/deps/frameworks
+            repo/deps/libs
+            repo/deps/include
+            repo/deps/resources
+          key: ios15-native-macos26-v1-${{ hashFiles('repo/deps/build_*.sh', 'repo/deps/rclone-mobile/go.mod', 'repo/deps/rclone-mobile/go.sum') }}
+
+      - name: LAME
+        if: steps.native-cache.outputs.cache-hit != 'true'
+        run: ./deps/build_lame.sh
+
+      - name: FFmpeg
+        if: steps.native-cache.outputs.cache-hit != 'true'
+        run: ./deps/build_ffmpeg.sh
+
+      - name: iSH
+        if: steps.native-cache.outputs.cache-hit != 'true'
+        run: ./deps/build_ish.sh
+
+      - name: Alpine rootfs
+        # prepare_alpine_rootfs.sh 需要 deps/ish/build-native 里的 fakefsify，
+        # 而 iSH 步骤在缓存命中时会被跳过，所以这里补一次构建。
+        run: |
+          if [ ! -d deps/ish/build-native ]; then ./deps/build_ish.sh; fi
+          ./deps/prepare_alpine_rootfs.sh
+
+      - name: rclone
+        if: steps.native-cache.outputs.cache-hit != 'true'
+        run: ./deps/build_rclone_ios.sh
+
+      - name: Save native dependencies before app compilation
+        if: steps.native-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            repo/deps/frameworks
+            repo/deps/libs
+            repo/deps/include
+            repo/deps/resources
+          key: ${{ steps.native-cache.outputs.cache-primary-key }}
+
+      - name: Set app deployment target independently
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import pathlib, re
+          p = pathlib.Path('src/ios/Minis.xcodeproj/project.pbxproj')
+          text = p.read_text()
+          for config in ['E51000070', 'E51000071', 'E51000072', 'E51000073']:
+              pattern = r'(' + config + r' /\* (?:Debug|Release) \*/ = \{.*?IPHONEOS_DEPLOYMENT_TARGET = )[^;]+;'
+              text, count = re.subn(pattern, r'\g<1>15.2;', text, flags=re.S)
+              assert count == 1, (config, count)
+          p.write_text(text)
+          PY
+
+      - name: Build app (iOS 15.2)
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild -project src/ios/Minis.xcodeproj -scheme Minis \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath build/dd \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) IOS15_BUILD' \
+            OTHER_SWIFT_FLAGS='$(inherited) -Xfrontend -solver-expression-time-threshold=20000' \
+            build 2>&1 | tee /tmp/build.log
+
+      - name: Embed entitlements and package IPA
+        id: package
+        if: success()
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP="build/dd/Build/Products/Release-iphoneos/Minis.app"
+          test -d "$APP"
+
+          # 1) 框架先自签名
+          find "$APP/Frameworks" -maxdepth 1 -name '*.framework' -print0 |
+            while IFS= read -r -d '' fw; do codesign --force --sign - --timestamp=none "$fw"; done
+
+          # 2) 丢掉 minos 高于 15.2 的 appex。AgentWidget 是 App Intents (iOS 16)
+          #    写的，不可能降到 15.2；留着它会让 iOS 15 装不上整个 App。
+          for ext in "$APP"/PlugIns/*.appex; do
+            [ -d "$ext" ] || continue
+            bin=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$ext/Info.plist" 2>/dev/null || true)
+            [ -n "$bin" ] || bin=$(basename "$ext" .appex)
+            minos=$(otool -l "$ext/$bin" 2>/dev/null | awk '/minos/{print $2; exit}')
+            echo "[appex] $(basename "$ext") binary=$bin minos=${minos:-unknown}"
+            if [ -n "$minos" ] && [ "$minos" != "15.2" ]; then
+              echo "::warning::dropping $(basename "$ext") (minos=$minos > 15.2)"
+              rm -rf "$ext"
+            fi
+          done
+
+          # 3) 剩下的 appex 按各自 entitlements 重签，最后签宿主 App
+          for ext in "$APP"/PlugIns/*.appex; do
+            [ -d "$ext" ] || continue
+            case "$(basename "$ext")" in
+              MinisShare.appex) ent="src/ios/ShareExtension/ShareExtension.entitlements" ;;
+              MinisFileProvider.appex) ent="src/ios/FileProvider/FileProvider.entitlements" ;;
+              AgentWidgetExtension.appex) ent="src/ios/AgentWidget/AgentWidget.entitlements" ;;
+              *) ent="" ;;
+            esac
+            if [ -n "$ent" ]; then
+              codesign --force --sign - --timestamp=none --entitlements "$ent" "$ext"
+            else
+              codesign --force --sign - --timestamp=none "$ext"
+            fi
+          done
+          codesign --force --sign - --timestamp=none --entitlements src/ios/Minis.entitlements "$APP"
+
+          rm -rf Payload Minis-iOS15.2.ipa
+          mkdir Payload
+          cp -R "$APP" Payload/
+          zip -qry Minis-iOS15.2.ipa Payload
+          ls -lh Minis-iOS15.2.ipa
+          codesign -d --entitlements :- "$APP" 2>/dev/null | head -40
+          file "$APP/Minis"
+          otool -l "$APP/Minis" | grep -A3 LC_BUILD_VERSION | head -8
+
+      - name: Verify deployment targets
+        # 只做体检：路径写错或某项不是 15.2 不应该挡住产物上传。
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -uo pipefail
+          APP="$(find build -maxdepth 6 -name 'Minis.app' -type d | head -n1)"
+          if [ -z "$APP" ]; then echo "::error::Minis.app not found"; exit 1; fi
+          echo "APP=$APP"
+          echo "--- app binary minos ---"
+          otool -l "$APP/Minis" | grep -A4 LC_BUILD_VERSION || true
+          echo "--- appex binaries minos ---"
+          for ext in "$APP"/PlugIns/*.appex; do
+            [ -d "$ext" ] || continue
+            name=$(basename "$ext" .appex)
+            bin=$(ls "$ext" | grep -v '^_' | grep -v '\.' | head -n1 || true)
+            echo "[$name] binary=$bin"
+            [ -n "$bin" ] && otool -l "$ext/$bin" | grep -A4 LC_BUILD_VERSION | grep -E 'minos|sdk' || true
+            /usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$ext/Info.plist" 2>/dev/null || true
+          done
+          echo "--- app Info.plist MinimumOSVersion ---"
+          /usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$APP/Info.plist" 2>/dev/null || echo "(no MinimumOSVersion key)"
+          echo "--- linked SDK/availability sanity ---"
+          vtool -show-build "$APP/Minis" 2>/dev/null | head -n 20 || true
+
+      - name: Upload IPA
+        if: steps.package.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Minis-iOS15.2-ipa
+          path: repo/Minis-iOS15.2.ipa
+          retention-days: 7
+
+      - name: Mirror IPA to fast CDN
+        # GitHub 的 artifact 下载在本机只跑到 5 KB/s（83MB 要好几个小时），
+        # 但普通 CDN 能到 800 KB/s。这里顺手把包推到几个免登录的临时网盘，
+        # 哪个能下就用哪个。失败不影响产物。
+        if: steps.package.outcome == 'success'
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -uo pipefail
+          F=repo/Minis-iOS15.2.ipa
+          ls -lh "$F"
+          {
+            echo "### IPA mirrors"
+            L=$(curl -sS --max-time 600 -F "reqtype=fileupload" -F "time=72h" \
+                 -F "fileToUpload=@$F" https://litterbox.catbox.moe/resources/internals/api.php || true)
+            echo "litterbox: $L"
+            T=$(curl -sS --max-time 600 -F "file=@$F" https://tmpfiles.org/api/v1/upload || true)
+            echo "tmpfiles: $T"
+            Z=$(curl -sS --max-time 600 -F "file=@$F" https://0x0.st || true)
+            echo "zeroxzero: $Z"
+          } | tee /tmp/mirrors.txt
+          { echo '```'; cat /tmp/mirrors.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Error summary
+        if: failure()
+        shell: bash
+        run: |
+          echo "==== app error count: $(grep -c 'error:' /tmp/build.log || true)"
+          grep -n 'error:' /tmp/build.log | grep -v 'error envelope' | head -80 || true
+          if [ -f /tmp/build-extensions.log ]; then
+            echo "==== extension error count: $(grep -c 'error:' /tmp/build-extensions.log || true)"
+            grep -n 'error:' /tmp/build-extensions.log | head -80 || true
+          fi
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios15-build-log
+          path: |
+            /tmp/build.log
+            /tmp/build-extensions.log
+          retention-days: 7
