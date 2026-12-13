@@ -277,6 +277,9 @@ final class SelectableMarkdownTextView: UITextView, UIGestureRecognizerDelegate 
     /// 但文字在长，结果 intrinsic 高度永远停在第一行的高度——
     /// 真机现象是“回复只显示第一行，下面一大片空白，退出重进才正常”。
     var ios15MeasuredTextLength: Int = -1
+    /// [IOS15_DIAG] 真机诊断用：把量到的数字直接画在文本视图左上角，
+    /// 一张截图就能看出是“视图高度错”还是“单元格高度错”。
+    let ios15DiagLabel = UILabel()
 
     override var intrinsicContentSize: CGSize {
         // 宽度：有实测宽度就用它（避免 SwiftUI 在“无 intrinsic”时提出 0 宽/理想宽，
@@ -312,6 +315,7 @@ final class SelectableMarkdownTextView: UITextView, UIGestureRecognizerDelegate 
         var height = sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
         // 防御：单块文本再长也不应该超过几屏，超过就说明这次测量无效。
         if height > 12000 { height = ios15IntrinsicHeight > 0 ? ios15IntrinsicHeight : 0 }
+        ios15DiagLabel.text = String(format: "h=%.0f bh=%.0f w=%.0f n=%d", height, bounds.height, width, textLength)
         guard abs(height - ios15IntrinsicHeight) > 0.5 else { return }
         ios15IntrinsicHeight = height
         invalidateIntrinsicContentSize()
@@ -372,6 +376,19 @@ final class SelectableMarkdownTextView: UITextView, UIGestureRecognizerDelegate 
             .foregroundColor: SelectableMarkdownTheme().linkColor,
             .underlineStyle: NSUnderlineStyle.single.rawValue,
         ]
+
+        #if IOS15_BUILD
+        // [IOS15_DIAG] 红色描边 = 这个文本视图的真实边界；
+        // 左上角数字：h=量出来的高度 bh=实际拿到的边界高度 w=量宽 n=字符数。
+        layer.borderWidth = 1
+        layer.borderColor = UIColor.systemRed.cgColor
+        ios15DiagLabel.font = UIFont.monospacedSystemFont(ofSize: 9, weight: .regular)
+        ios15DiagLabel.textColor = .systemRed
+        ios15DiagLabel.backgroundColor = UIColor.white.withAlphaComponent(0.75)
+        ios15DiagLabel.numberOfLines = 1
+        ios15DiagLabel.isUserInteractionEnabled = false
+        addSubview(ios15DiagLabel)
+        #endif
 
         // Tap gesture for inline code copy
         let codeTap = UITapGestureRecognizer(target: self, action: #selector(handleInlineCodeTap(_:)))

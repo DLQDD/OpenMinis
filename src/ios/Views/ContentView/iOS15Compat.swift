@@ -427,6 +427,9 @@ public struct UIHostingConfiguration<Content: View>: UIContentConfiguration {
             ])
             #if IOS15_BUILD
             clipsToBounds = true
+            // [IOS15_DIAG] 绿框 = 单元格内容视图的真实边界。
+            layer.borderWidth = 1
+            layer.borderColor = UIColor.systemGreen.cgColor
             #endif
         }
 
