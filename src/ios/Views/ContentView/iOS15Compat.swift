@@ -410,7 +410,17 @@ public struct UIHostingConfiguration<Content: View>: UIContentConfiguration {
 
     final class HostingCellContentView: UIView, UIContentView {
         private let host: UIHostingController<Content>
-        var configuration: UIContentConfiguration
+        // [IOS15_CONTENT_REFRESH] 关键：iOS 16 的 UIContentView 在收到新 configuration 时
+        // 会把新的 SwiftUI 内容重新画上去；这里只存不更新的话，cell 被复用时
+        // 内容就永远停在第一次赋值上——真机现象：第二次提问显示的仍是第一次的文字。
+        var configuration: UIContentConfiguration {
+            didSet {
+                guard let new = configuration as? UIHostingConfiguration<Content> else { return }
+                host.rootView = new.content
+                invalidateIntrinsicContentSize()
+                setNeedsLayout()
+            }
+        }
 
         init(configuration: UIHostingConfiguration) {
             self.configuration = configuration
