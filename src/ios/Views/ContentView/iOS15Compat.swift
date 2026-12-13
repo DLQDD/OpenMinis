@@ -427,11 +427,35 @@ public struct UIHostingConfiguration<Content: View>: UIContentConfiguration {
             ])
             #if IOS15_BUILD
             clipsToBounds = true
-            // [IOS15_DIAG] 绿框 = 单元格内容视图的真实边界。
-            layer.borderWidth = 1
-            layer.borderColor = UIColor.systemGreen.cgColor
             #endif
         }
+
+        #if IOS15_BUILD
+        /// iOS 16 的 `UIHostingConfiguration` 自带这个能力：按给定宽度问 SwiftUI
+        /// 要内容高度，所以 `preferredLayoutAttributesFitting` 能拿到真实高度。
+        /// iOS 15 没这层兜底，`contentView` 没有任何内在高度 → cell 高度永远
+        /// 停在初始值（真机：回复只露几行 + 下方一大片空白）。
+        /// 这里补上同一语义：宽度用传入值（过小时退回列表宽度），高度交给 SwiftUI 量。
+        override func systemLayoutSizeFitting(_ targetSize: CGSize,
+                                              withHorizontalFittingPriority horizontalFittingPriority: UILayoutPriority,
+                                              verticalFittingPriority: UILayoutPriority) -> CGSize {
+            var width = targetSize.width
+            if width < 120 {
+                width = superview?.bounds.width ?? bounds.width
+            }
+            if width < 120 {
+                width = UIScreen.main.bounds.width
+            }
+            guard width > 0 else {
+                return super.systemLayoutSizeFitting(targetSize,
+                                                     withHorizontalFittingPriority: horizontalFittingPriority,
+                                                     verticalFittingPriority: verticalFittingPriority)
+            }
+            let fitted = host.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude))
+            let height = min(max(0, ceil(fitted.height)), 20000)
+            return CGSize(width: width, height: height)
+        }
+        #endif
 
         required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 

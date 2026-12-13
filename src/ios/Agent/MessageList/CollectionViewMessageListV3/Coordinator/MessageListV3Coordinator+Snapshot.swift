@@ -585,22 +585,7 @@ extension CollectionViewMessageListV3.Coordinator {
                 // configureCell's seed exclusion. No precalc for their rows: any
                 // height known now is outgrown by the next chunk, and precalc is
                 // only rewritten when a snapshot applies.
-                #if IOS15_BUILD
-                // [IOS15_LIVE_PRECALC] 不再把“正在生长的消息”排除在 precalc 之外：
-                // 排除的后果是那一格只有粗估值，而 15 上没自测量去纠正，
-                // 于是永远停在第一个值。
-                let growingIds: Set<UUID> = []
-                #else
                 let growingIds = Self.liveAssistantMessageIds(messages: messages, isProcessing: vm.isProcessing)
-                #endif
-                // [IOS15_LIVE_PRECALC] iOS 15 没有 UIHostingConfiguration 的自测量：
-                // 流式期间的高度一旦"冻结"，那一个 cell 就永远停在第一次量到的高度
-                // （真机：回复只显示前几行 + 下方一大片空白，退出重进才正常）。
-                // 所以这里对最后一条消息的行强制丢掉已缓存高度和 precalc，
-                // 让它们每一轮快照都用 CoreText 重新算一遍。开销只限几行。
-                #if IOS15_BUILD
-                let ios15LiveMessageId = messages.last?.id
-                #endif
                 for (i, item) in newItems.enumerated() {
                     // [T-ios-scroll-decel-height-drift] Register the stable
                     // content key for this index so a later self-size writes the
@@ -613,13 +598,6 @@ extension CollectionViewMessageListV3.Coordinator {
                     // already computed (see MessageListLayout.invalidationContext).
                     let contentKey = itemContentKey(for: item, messages: messages)
                     layout.setContentKey(contentKey, at: i)
-                    #if IOS15_BUILD
-                    // 见上方 [IOS15_LIVE_PRECALC]：最后一条消息的行每轮重算。
-                    if let live = ios15LiveMessageId, Self.messageId(of: item) == live {
-                        layout.invalidateHeight(at: i)
-                        layout.clearPrecalcHeight(at: i)
-                    }
-                    #endif
                     // [T-scroll-estimate-fidelity] Link the row to its content
                     // hash, so its measurement also feeds the cross-load memo.
                     let stableKey = stableHeightKey(for: item, messages: messages)

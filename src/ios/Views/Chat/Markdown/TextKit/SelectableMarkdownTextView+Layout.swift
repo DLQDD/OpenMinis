@@ -96,11 +96,6 @@ extension SelectableMarkdownTextView {
         // [iOS15_TEXT_INTRINSIC] 见 SelectableMarkdownTextView.intrinsicContentSize：
         // 15 上 SwiftUI 用 intrinsicContentSize 排版，高度必须在这里按真实宽度量一次。
         ios15RefreshIntrinsicHeight()
-        // [IOS15_DIAG] 数字标签固定贴在左上角，不随文本滚动。
-        ios15DiagLabel.sizeToFit()
-        ios15DiagLabel.frame = CGRect(x: 0, y: 0,
-                                      width: min(max(0, bounds.width - 2), ios15DiagLabel.frame.width),
-                                      height: ios15DiagLabel.frame.height)
         #endif
 
         // UIKit clamps textContainer.size.height to the view's bounds during
