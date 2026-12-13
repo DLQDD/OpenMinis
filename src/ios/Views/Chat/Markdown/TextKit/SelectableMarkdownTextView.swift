@@ -284,12 +284,26 @@ final class SelectableMarkdownTextView: UITextView, UIGestureRecognizerDelegate 
     /// 自身带宽度去重，避免 `invalidateIntrinsicContentSize()` → 重新布局
     /// → 再次调用 的自激循环。
     func ios15RefreshIntrinsicHeight() {
-        let width = bounds.width
-        guard width > 0 else { return }
+        // [iOS15_MEASURE_WIDTH] 关键：不能用“当前 bounds.width”就直接量。
+        // SwiftUI/UIKit 在某些测量通道里会把宽度报得很小（几十 pt 甚至 0），
+        // 在那个宽度下两行字会被折成几十行，量出来的高度暴涨到上千 pt，
+        // cell 被撑成一大片空白（真机现象：Minis 标题下面 1400pt 空白，
+        // 文字贴在空白边上）。宽度过小时退回用列表宽度（cell 左右各 16pt）。
+        var width = bounds.width
+        if width < 120 {
+            var probe: UIView? = superview
+            while let view = probe, !(view is UICollectionView) { probe = view.superview }
+            if let cv = probe as? UICollectionView, cv.bounds.width > 0 {
+                width = cv.bounds.width - 32
+            }
+        }
+        guard width >= 120 else { return }
         let widthChanged = abs(width - ios15MeasuredWidth) > 0.5
         guard widthChanged || ios15IntrinsicHeight <= 0 else { return }
         ios15MeasuredWidth = width
-        let height = sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
+        var height = sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
+        // 防御：单块文本再长也不应该超过几屏，超过就说明这次测量无效。
+        if height > 12000 { height = ios15IntrinsicHeight > 0 ? ios15IntrinsicHeight : 0 }
         guard abs(height - ios15IntrinsicHeight) > 0.5 else { return }
         ios15IntrinsicHeight = height
         invalidateIntrinsicContentSize()

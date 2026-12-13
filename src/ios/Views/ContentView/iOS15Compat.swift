@@ -448,7 +448,9 @@ public struct UIHostingConfiguration<Content: View>: UIContentConfiguration {
         ) -> CGSize {
             let width = targetSize.width > 0 ? targetSize.width : UIScreen.main.bounds.width
             let fitted = host.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude))
-            return CGSize(width: width, height: max(0, ceil(fitted.height)))
+            // 防御：单个 cell 再高也不应该超过几屏；超过说明这次测量拿到的宽度不对。
+            let height = min(max(0, ceil(fitted.height)), 12000)
+            return CGSize(width: width, height: height)
         }
     }
 }
