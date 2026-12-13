@@ -360,6 +360,11 @@ final class SelectableMarkdownTextView: UITextView, UIGestureRecognizerDelegate 
         // change is needed in the height-cache layer.
         textContainerInset = UIEdgeInsets(top: 4, left: 0, bottom: 4, right: 0)
         backgroundColor = .clear
+        #if IOS15_BUILD
+        // [IOS15_TEXT_CHANGE] 流式追加时 bounds 不变，layoutSubviews 不会被调，
+        // 所以必须监听文本变化才会重新量高；否则 intrinsic 高度永远停在第一行。
+        textStorage.delegate = self
+        #endif
         // [T-multi-select-share] No Writing Tools on replies: the text is read-only,
         // and the selection menu's last slot goes to "Share Chat…" instead.
         if #available(iOS 18.0, *) { writingToolsBehavior = .none }
@@ -978,3 +983,23 @@ enum UsageTapBand {
     }
 }
 // END UsageTapBand
+
+#if IOS15_BUILD
+// MARK: - [IOS15_TEXT_CHANGE] 文本变化就重量高
+//
+// iOS 16 用 `sizeThatFits(_:uiView:context:)` 让 SwiftUI 随时问到正确高度；
+// iOS 15 只能靠 intrinsicContentSize，而它只在 layoutSubviews 里更新。
+// 流式追加时文本视图的 bounds 暂时不变，layoutSubviews 不会被调，
+// 于是高度始终停在第一行——真机表现就是“回复只露一行，退出重进才对”。
+// 监听 textStorage 的编辑事件，变了就重算。
+extension SelectableMarkdownTextView: NSTextStorageDelegate {
+    func textStorage(_ textStorage: NSTextStorage,
+                     didProcessEditing editedMask: NSTextStorage.EditActions,
+                     range editedRange: NSRange,
+                     changeInLength delta: Int) {
+        DispatchQueue.main.async { [weak self] in
+            self?.ios15RefreshIntrinsicHeight()
+        }
+    }
+}
+#endif
