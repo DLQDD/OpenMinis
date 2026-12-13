@@ -272,6 +272,11 @@ final class SelectableMarkdownTextView: UITextView, UIGestureRecognizerDelegate 
     /// 可用宽度整个给它），高度按实际宽度量一次并缓存。
     var ios15IntrinsicHeight: CGFloat = 0
     var ios15MeasuredWidth: CGFloat = 0
+    /// [iOS15_MEASURE_TEXT_LEN] 上一次量高时正文的长度。
+    /// 只按“宽度变没变”去重是不够的：流式回复时宽度一直不变，
+    /// 但文字在长，结果 intrinsic 高度永远停在第一行的高度——
+    /// 真机现象是“回复只显示第一行，下面一大片空白，退出重进才正常”。
+    var ios15MeasuredTextLength: Int = -1
 
     override var intrinsicContentSize: CGSize {
         // 宽度：有实测宽度就用它（避免 SwiftUI 在“无 intrinsic”时提出 0 宽/理想宽，
@@ -299,8 +304,11 @@ final class SelectableMarkdownTextView: UITextView, UIGestureRecognizerDelegate 
         }
         guard width >= 120 else { return }
         let widthChanged = abs(width - ios15MeasuredWidth) > 0.5
-        guard widthChanged || ios15IntrinsicHeight <= 0 else { return }
+        let textLength = textStorage.length
+        let textChanged = textLength != ios15MeasuredTextLength
+        guard widthChanged || textChanged || ios15IntrinsicHeight <= 0 else { return }
         ios15MeasuredWidth = width
+        ios15MeasuredTextLength = textLength
         var height = sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
         // 防御：单块文本再长也不应该超过几屏，超过就说明这次测量无效。
         if height > 12000 { height = ios15IntrinsicHeight > 0 ? ios15IntrinsicHeight : 0 }
