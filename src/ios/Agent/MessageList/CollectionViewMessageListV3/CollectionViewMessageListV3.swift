@@ -282,6 +282,23 @@ struct CollectionViewMessageListV3: UIViewControllerRepresentable {
             coord.flushPendingSnapshotIfNeeded(caller: "updateUIVC-backstop")
         }
 
+        #if IOS15_BUILD
+        // [iOS15_HEIGHT_RESET] iOS 15 没有 UIHostingConfiguration 的自测量：
+        // 流式更新时 cell 高度只会往上涨、内容被挤到格子底部（真机现象：
+        // 正文贴着大片空白的下沿，第二次回复直接看不到）。实测“退出会话
+        // 再进入”后完全正常 —— 那条路径会 clearHeightCache() 并重建。
+        // 这里在回合结束（isProcessing true→false）时复刻同一个动作。
+        let ios15Processing = vm.isProcessing
+        let ios15WasProcessing = vc.view.tag == 15001
+        if ios15WasProcessing, !ios15Processing {
+            if let layout = vc.collectionView?.collectionViewLayout as? MessageListLayout {
+                layout.clearHeightCache()
+                layout.invalidateLayout()
+            }
+        }
+        vc.view.tag = ios15Processing ? 15001 : 0
+        #endif
+
         if inputFocused != coord.lastInputFocused {
             let wasNearBottom = coord.scrollMode == .autoScrolling && coord.isNearBottom()
             coord.lastInputFocused = inputFocused
