@@ -352,11 +352,6 @@ final class SelectableMarkdownTextView: UITextView, UIGestureRecognizerDelegate 
         // change is needed in the height-cache layer.
         textContainerInset = UIEdgeInsets(top: 4, left: 0, bottom: 4, right: 0)
         backgroundColor = .clear
-        #if IOS15_BUILD
-        // TEMP-DIAG: 把文本视图底色染黄，用来确认“空白”区域到底有没有文本视图。
-        // 看到黄色 → 视图在、字没画出来；看不到黄色 → 视图根本没被摆到那里。
-        backgroundColor = UIColor.systemYellow.withAlphaComponent(0.28)
-        #endif
         // [T-multi-select-share] No Writing Tools on replies: the text is read-only,
         // and the selection menu's last slot goes to "Share Chat…" instead.
         if #available(iOS 18.0, *) { writingToolsBehavior = .none }
