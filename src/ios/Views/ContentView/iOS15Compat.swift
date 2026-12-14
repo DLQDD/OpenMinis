@@ -390,6 +390,17 @@ public struct UnevenRoundedRectangle: Shape {
 }
 
 
+/// [IOS15_SELFSIZE_HANDOFF] 让文本框能反过来通知“我所在的这一行需要重新量高”。
+/// iOS 16 由 UIKit 自己完成，iOS 15 只能手动把这两头接起来。
+protocol IOS15SelfSizingHandoff: AnyObject {
+    func ios15RequestHeightHandoff()
+}
+
+extension IOS15SelfSizingHandoff {
+    /// 默认空实现：非 IOS15 构建下不需要这个通路。
+    func ios15RequestHeightHandoff() {}
+}
+
 // MARK: - UIHostingConfiguration（iOS 16）的 iOS 15 兜底
 
 public struct UIHostingConfiguration<Content: View>: UIContentConfiguration {
@@ -408,7 +419,7 @@ public struct UIHostingConfiguration<Content: View>: UIContentConfiguration {
 
     public func updated(for state: UIConfigurationState) -> UIHostingConfiguration { self }
 
-    final class HostingCellContentView: UIView, UIContentView {
+    final class HostingCellContentView: UIView, UIContentView, IOS15SelfSizingHandoff {
         private let host: UIHostingController<Content>
         // [IOS15_CONTENT_REFRESH] 关键：iOS 16 的 UIContentView 在收到新 configuration 时
         // 会把新的 SwiftUI 内容重新画上去；这里只存不更新的话，cell 被复用时
@@ -448,6 +459,7 @@ public struct UIHostingConfiguration<Content: View>: UIContentConfiguration {
         private var ios15LastHandoff: CGFloat = -1
         private var ios15HandoffScheduled = false
         private var ios15LastProbe: CFAbsoluteTime = 0
+        private var ios15ProbeScheduled = false
 
         /// [IOS15_SELFSIZE_HANDOFF] iOS 16 的 `UIHostingConfiguration` 内容视图参与
         /// UIKit 的自尺寸链：SwiftUI 内容变高时，UIKit 会拿新的高度去问
@@ -457,10 +469,30 @@ public struct UIHostingConfiguration<Content: View>: UIContentConfiguration {
         /// 这里把这一步补上：内容比 cell 高了，就用新高度走一次自尺寸失效。
         override func layoutSubviews() {
             super.layoutSubviews()
+            ios15Probe(force: false)
+        }
+
+        /// 由文本框在「文字变了」时调用。异步执行：此时还在 TextKit 编辑回调里，
+        /// 直接同步问 SwiftUI 要高度会跨层重入，不安全。
+        /// 从 layoutSubviews 触发也不够：流式追加时行的 bounds 不变，
+        /// layoutSubviews 根本不会跑。
+        func ios15RequestHeightHandoff() {
+            guard !ios15ProbeScheduled else { return }
+            ios15ProbeScheduled = true
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.ios15ProbeScheduled = false
+                self.ios15Probe(force: true)
+            }
+        }
+
+        private func ios15Probe(force: Bool) {
             guard !ios15IsMeasuring, bounds.width > 1 else { return }
             // 限流：滚动时 layout 很密，别每帧都去问 SwiftUI 要高度。
             let now = CFAbsoluteTimeGetCurrent()
-            guard now - ios15LastProbe > 0.05 else { return }
+            if !force {
+                guard now - ios15LastProbe > 0.05 else { return }
+            }
             ios15LastProbe = now
             let fit = min(max(0, ceil(host.sizeThatFits(in: CGSize(width: bounds.width,
                                                                  height: .greatestFiniteMagnitude)).height)), 20000)

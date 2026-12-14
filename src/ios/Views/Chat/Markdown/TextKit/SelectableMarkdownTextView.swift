@@ -1003,9 +1003,31 @@ extension SelectableMarkdownTextView: NSTextStorageDelegate {
         // 同步重量一次：只做 TextKit 布局，不触发 SwiftUI 重排。
         // 这样同一轮里随后到来的 cell 测量就能拿到新高度，且不会把流式分段合并成一大块。
         ios15RefreshIntrinsicHeight()
+        // 请这一行的内容视图把新高度交还给列表（iOS 16 由系统自动做）。
+        ios15AskEnclosingCellToRemeasure()
         DispatchQueue.main.async { [weak self] in
             self?.ios15RefreshIntrinsicHeight()
         }
+    }
+
+    /// 向上找到所在 cell 的内容视图，让它重测并在内容变高时交还高度给列表。
+    private func ios15AskEnclosingCellToRemeasure() {
+        var probe: UIView? = superview
+        while let v = probe {
+            if let handoff = ios15FindHandoff(v) {
+                handoff.ios15RequestHeightHandoff()
+                return
+            }
+            probe = v.superview
+        }
+    }
+
+    private func ios15FindHandoff(_ view: UIView) -> IOS15SelfSizingHandoff? {
+        if let h = view as? IOS15SelfSizingHandoff { return h }
+        for sub in view.subviews {
+            if let h = ios15FindHandoff(sub) { return h }
+        }
+        return nil
     }
 }
 #endif
