@@ -1000,6 +1000,9 @@ extension SelectableMarkdownTextView: NSTextStorageDelegate {
         // 标记需要布局：这样宿主测量前的那次 layoutIfNeeded 会真的走到 layoutSubviews，
         // 高度就不是上一帧的（否则最后一行会被裁一半）。
         setNeedsLayout()
+        // 同步重量一次：只做 TextKit 布局，不触发 SwiftUI 重排。
+        // 这样同一轮里随后到来的 cell 测量就能拿到新高度，且不会把流式分段合并成一大块。
+        ios15RefreshIntrinsicHeight()
         DispatchQueue.main.async { [weak self] in
             self?.ios15RefreshIntrinsicHeight()
         }

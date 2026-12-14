@@ -473,12 +473,11 @@ public struct UIHostingConfiguration<Content: View>: UIContentConfiguration {
                 return CGSize(width: width, height: ios15LastFit > 0 ? ios15LastFit : bounds.height)
             }
             ios15IsMeasuring = true
-            // 两步都要做，跳一步就会量到上一帧（差一行——真机：流式输出时最后一行总是只露一半）：
-            // 1) 先让自己的子视图布局，文本框才会按新文本重算 intrinsic 高度；
-            // 2) 再让 hosting 视图自己布局，SwiftUI 才会用新的子视图尺寸重新算一遍。
+            // 只让自家的子视图布局（文本框据此重算 intrinsic 高度）。
+            // 注意：不能在这里再强制 hosting 视图（SwiftUI）重排一遍——
+            // 那样会把流式输出的多个分段合并到一次排版里，观感就变成“一团一团出现”，
+            // 不再逐行生长（真机反馈：“回答不是文字逐行那样的”）。
             layoutIfNeeded()
-            host.view.setNeedsLayout()
-            host.view.layoutIfNeeded()
             ios15IsMeasuring = false
             let fitted = host.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude))
             let height = min(max(0, ceil(fitted.height)), 20000)
