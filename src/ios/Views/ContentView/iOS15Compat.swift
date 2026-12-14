@@ -464,8 +464,8 @@ public struct UIHostingConfiguration<Content: View>: UIContentConfiguration {
             ios15LastProbe = now
             let fit = min(max(0, ceil(host.sizeThatFits(in: CGSize(width: bounds.width,
                                                                  height: .greatestFiniteMagnitude)).height)), 20000)
-            guard fit > 0, abs(fit - bounds.height) > 0.5,
-                  abs(fit - ios15LastHandoff) > 0.5 else { return }
+            guard fit > 0, fit > bounds.height + 0.5,
+                  fit - ios15LastHandoff > 0.5 else { return }
             ios15LastHandoff = fit
             guard !ios15HandoffScheduled else { return }
             ios15HandoffScheduled = true
