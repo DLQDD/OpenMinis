@@ -444,6 +444,55 @@ public struct UIHostingConfiguration<Content: View>: UIContentConfiguration {
         /// 防重入：layoutIfNeeded 期间也可能再次被问到尺寸，此时直接用上一次的真实高度。
         private var ios15IsMeasuring = false
         private var ios15LastFit: CGFloat = 0
+        /// 上一次已经把多少高度的“自尺寸失效”交给列表了。用来去重，避免 layout 循环。
+        private var ios15LastHandoff: CGFloat = -1
+        private var ios15HandoffScheduled = false
+        private var ios15LastProbe: CFAbsoluteTime = 0
+
+        /// [IOS15_SELFSIZE_HANDOFF] iOS 16 的 `UIHostingConfiguration` 内容视图参与
+        /// UIKit 的自尺寸链：SwiftUI 内容变高时，UIKit 会拿新的高度去问
+        /// `invalidationContext(forPreferredLayoutAttributes:withOriginalAttributes:)`，
+        /// 列表据此改行高（并把 contentOffset 补偿好）。
+        /// iOS 15 没这层，内容只会被裁/溢出，行高不会长，流式输出时底部就总差一截。
+        /// 这里把这一步补上：内容比 cell 高了，就用新高度走一次自尺寸失效。
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            guard !ios15IsMeasuring, bounds.width > 1 else { return }
+            // 限流：滚动时 layout 很密，别每帧都去问 SwiftUI 要高度。
+            let now = CFAbsoluteTimeGetCurrent()
+            guard now - ios15LastProbe > 0.05 else { return }
+            ios15LastProbe = now
+            let fit = min(max(0, ceil(host.sizeThatFits(in: CGSize(width: bounds.width,
+                                                                 height: .greatestFiniteMagnitude)).height)), 20000)
+            guard fit > 0, abs(fit - bounds.height) > 0.5,
+                  abs(fit - ios15LastHandoff) > 0.5 else { return }
+            ios15LastHandoff = fit
+            guard !ios15HandoffScheduled else { return }
+            ios15HandoffScheduled = true
+            let target = fit
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.ios15HandoffScheduled = false
+                self.ios15HandoffContentSize(target)
+            }
+        }
+
+        private func ios15HandoffContentSize(_ height: CGFloat) {
+            var probe: UIView? = self
+            while let v = probe, !(v is UICollectionViewCell) { probe = v.superview }
+            guard let cell = probe as? UICollectionViewCell,
+                  let cv = cell.superview as? UICollectionView,
+                  let indexPath = cv.indexPath(for: cell),
+                  let original = cv.layoutAttributesForItem(at: indexPath),
+                  let preferred = original.copy() as? UICollectionViewLayoutAttributes else { return }
+            // 行高已经一致就不必再问一次（可能在 async 期间被列表自己修正了）。
+            guard abs(original.size.height - height) > 0.5 else { return }
+            preferred.size.height = height
+            let layout = cv.collectionViewLayout
+            let ctx = layout.invalidationContext(forPreferredLayoutAttributes: preferred,
+                                                 withOriginalAttributes: original)
+            layout.invalidateLayout(with: ctx)
+        }
 
         /// iOS 16 的 `UIHostingConfiguration` 自带这个能力：按给定宽度问 SwiftUI
         /// 要内容高度，所以 `preferredLayoutAttributesFitting` 能拿到真实高度。
