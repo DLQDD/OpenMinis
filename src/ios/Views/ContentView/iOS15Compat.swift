@@ -441,6 +441,10 @@ public struct UIHostingConfiguration<Content: View>: UIContentConfiguration {
         }
 
         #if IOS15_BUILD
+        /// 防重入：layoutIfNeeded 期间也可能再次被问到尺寸，此时直接用上一次的真实高度。
+        private var ios15IsMeasuring = false
+        private var ios15LastFit: CGFloat = 0
+
         /// iOS 16 的 `UIHostingConfiguration` 自带这个能力：按给定宽度问 SwiftUI
         /// 要内容高度，所以 `preferredLayoutAttributesFitting` 能拿到真实高度。
         /// iOS 15 没这层兜底，`contentView` 没有任何内在高度 → cell 高度永远
@@ -461,8 +465,19 @@ public struct UIHostingConfiguration<Content: View>: UIContentConfiguration {
                                                      withHorizontalFittingPriority: horizontalFittingPriority,
                                                      verticalFittingPriority: verticalFittingPriority)
             }
+            // [IOS15_MEASURE_AFTER_LAYOUT] iOS 16 的 hosting 测量在同一次布局里就
+            // 拿到最新内容尺寸；iOS 15 上文本框的高度是它在 layoutSubviews 里自己算的，
+            // 如果直接问 SwiftUI，量到的是上一帧的高度——差的就是最后新增的那半行，
+            // 真机现象：滚到底时最后一行被裁掉一半。先跑一遍布局再量。
+            guard !ios15IsMeasuring else {
+                return CGSize(width: width, height: ios15LastFit > 0 ? ios15LastFit : bounds.height)
+            }
+            ios15IsMeasuring = true
+            layoutIfNeeded()
+            ios15IsMeasuring = false
             let fitted = host.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude))
             let height = min(max(0, ceil(fitted.height)), 20000)
+            ios15LastFit = height
             return CGSize(width: width, height: height)
         }
         #endif

@@ -997,6 +997,9 @@ extension SelectableMarkdownTextView: NSTextStorageDelegate {
                      didProcessEditing editedMask: NSTextStorage.EditActions,
                      range editedRange: NSRange,
                      changeInLength delta: Int) {
+        // 标记需要布局：这样宿主测量前的那次 layoutIfNeeded 会真的走到 layoutSubviews，
+        // 高度就不是上一帧的（否则最后一行会被裁一半）。
+        setNeedsLayout()
         DispatchQueue.main.async { [weak self] in
             self?.ios15RefreshIntrinsicHeight()
         }
