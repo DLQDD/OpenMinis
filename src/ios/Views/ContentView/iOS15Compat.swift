@@ -460,13 +460,17 @@ public struct UIHostingConfiguration<Content: View>: UIContentConfiguration {
         private var ios15HandoffScheduled = false
         private var ios15LastProbe: CFAbsoluteTime = 0
         private var ios15ProbeScheduled = false
+        /// 收缩要连续两次量到同一个值才采纳（防过渡态的瞬时值把行高压死）。
+        private var ios15PendingShrink: CGFloat = -1
+        /// 流式期间的自续探测（盯到流式结束，好让结束那一刻还能校正一次）。
+        private var ios15SettleProbeScheduled = false
+        private var ios15SettleProbeCount = 0
 
         /// [IOS15_SELFSIZE_HANDOFF] iOS 16 的 `UIHostingConfiguration` 内容视图参与
-        /// UIKit 的自尺寸链：SwiftUI 内容变高时，UIKit 会拿新的高度去问
+        /// UIKit 的自尺寸链：SwiftUI 内容变高/变矮时，UIKit 会拿新的高度去问
         /// `invalidationContext(forPreferredLayoutAttributes:withOriginalAttributes:)`，
         /// 列表据此改行高（并把 contentOffset 补偿好）。
-        /// iOS 15 没这层，内容只会被裁/溢出，行高不会长，流式输出时底部就总差一截。
-        /// 这里把这一步补上：内容比 cell 高了，就用新高度走一次自尺寸失效。
+        /// iOS 15 没这层，内容只会被裁/溢出，行高不会跟。
         override func layoutSubviews() {
             super.layoutSubviews()
             ios15Probe(force: false)
@@ -486,30 +490,104 @@ public struct UIHostingConfiguration<Content: View>: UIContentConfiguration {
             }
         }
 
+        /// 向上找所在列表。
+        private func ios15CollectionView() -> UICollectionView? {
+            var probe: UIView? = superview
+            while let v = probe {
+                if let cv = v as? UICollectionView { return cv }
+                probe = v.superview
+            }
+            return nil
+        }
+
+        /// 量高用的宽度。
+        /// [IOS15_PROBE_WIDTH] 关键：SwiftUI/UIKit 的过渡态会把宽度报成几十 pt，
+        /// 在那个宽度下正文会被折成几十行，高度暴涨好几倍（真机：一屏的回复
+        /// 量出 1700 pt，行被撑成一大片空白，正文因为 .frame(maxWidth:) 居中被悬在中间）。
+        /// 宽度不可信时宁可不量。注意这里的宿主宽度就等于 cell 宽度
+        /// （SwiftUI 自己的 16pt 内边距在内容里面，不能再减 32）。
+        private func ios15HostWidth() -> CGFloat {
+            if bounds.width >= 120 { return bounds.width }
+            if let cv = ios15CollectionView(), cv.bounds.width >= 120 { return cv.bounds.width }
+            return 0
+        }
+
+        private func ios15MessageLayout() -> MessageListLayout? {
+            ios15CollectionView()?.collectionViewLayout as? MessageListLayout
+        }
+
+        /// 流式期间（或被交互挂起时）每 0.35s 再探一次：流式结束时正好还
+        /// 有一次探测，能把最终高度（包括应该回收的高度）落到行上。
+        private func ios15ScheduleSettleProbe() {
+            guard !ios15SettleProbeScheduled, ios15SettleProbeCount < 400 else { return }
+            ios15SettleProbeScheduled = true
+            ios15SettleProbeCount += 1
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+                guard let self else { return }
+                self.ios15SettleProbeScheduled = false
+                self.ios15Probe(force: true)
+            }
+        }
+
         private func ios15Probe(force: Bool) {
-            guard !ios15IsMeasuring, bounds.width > 1 else { return }
+            guard !ios15IsMeasuring else { return }
+            let width = ios15HostWidth()
+            guard width >= 120 else { return }
             // 限流：滚动时 layout 很密，别每帧都去问 SwiftUI 要高度。
             let now = CFAbsoluteTimeGetCurrent()
             if !force {
                 guard now - ios15LastProbe > 0.05 else { return }
             }
             ios15LastProbe = now
-            let fit = min(max(0, ceil(host.sizeThatFits(in: CGSize(width: bounds.width,
+            let fit = min(max(0, ceil(host.sizeThatFits(in: CGSize(width: width,
                                                                  height: .greatestFiniteMagnitude)).height)), 20000)
-            guard fit > 0, fit > bounds.height + 0.5,
-                  fit - ios15LastHandoff > 0.5 else { return }
-            ios15LastHandoff = fit
-            guard !ios15HandoffScheduled else { return }
-            ios15HandoffScheduled = true
-            let target = fit
-            DispatchQueue.main.async { [weak self] in
-                guard let self else { return }
-                self.ios15HandoffScheduled = false
-                self.ios15HandoffContentSize(target)
+            guard fit > 0 else { return }
+
+            // 滚动/减速期间（deferSelfSizing）不插手：那段时间改行高会把用户正在
+            // 看的内容顶走；App 自己在交互结束后会统一重排。
+            if let layout = ios15MessageLayout(), layout.deferSelfSizing {
+                ios15ScheduleSettleProbe()
+                return
+            }
+            let streaming = ios15MessageLayout()?.hasActiveStreaming ?? false
+
+            if fit > bounds.height + 0.5 {
+                // 变高：立刻交还（流式的逐行生长就靠这条）。
+                ios15PendingShrink = -1
+                guard fit - ios15LastHandoff > 0.5 else { return }
+                ios15LastHandoff = fit
+                ios15Handoff(fit, clearCellCache: false)
+                if streaming { ios15ScheduleSettleProbe() }
+            } else if fit < bounds.height - 0.5, !streaming {
+                // 变矮：只在**非流式**时接受，而且要连续两次量到同一个值。
+                // 流式期间的瞬时偏小值会把行压死（round20 的“小框”就是这样来的）；
+                // 但块折叠、渲染完成后的重排这些合法收缩必须能收回来，
+                // 否则行高就永远比内容高，留一大片空白。
+                if abs(fit - ios15PendingShrink) <= 1 {
+                    ios15PendingShrink = -1
+                    guard abs(fit - ios15LastHandoff) > 0.5 else { return }
+                    ios15LastHandoff = fit
+                    // 往回收时必须把 cell 的“同宽度高度缓存”一起清掉，
+                    // 否则 SelfSizingCell 还会把旧的偏大值送回来。
+                    ios15Handoff(fit, clearCellCache: true)
+                } else {
+                    ios15PendingShrink = fit
+                    ios15ScheduleSettleProbe()
+                }
             }
         }
 
-        private func ios15HandoffContentSize(_ height: CGFloat) {
+        private func ios15Handoff(_ height: CGFloat, clearCellCache: Bool) {
+            guard !ios15HandoffScheduled else { return }
+            ios15HandoffScheduled = true
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.ios15HandoffScheduled = false
+                self.ios15HandoffContentSize(height, clearCellCache: clearCellCache)
+            }
+        }
+
+        private func ios15HandoffContentSize(_ height: CGFloat, clearCellCache: Bool) {
             var probe: UIView? = self
             while let v = probe, !(v is UICollectionViewCell) { probe = v.superview }
             guard let cell = probe as? UICollectionViewCell,
@@ -519,6 +597,9 @@ public struct UIHostingConfiguration<Content: View>: UIContentConfiguration {
                   let preferred = original.copy() as? UICollectionViewLayoutAttributes else { return }
             // 行高已经一致就不必再问一次（可能在 async 期间被列表自己修正了）。
             guard abs(original.size.height - height) > 0.5 else { return }
+            if clearCellCache, let selfSizing = cell as? SelfSizingCell {
+                selfSizing.clearCachedHeight()
+            }
             preferred.size.height = height
             let layout = cv.collectionViewLayout
             let ctx = layout.invalidationContext(forPreferredLayoutAttributes: preferred,
@@ -535,13 +616,12 @@ public struct UIHostingConfiguration<Content: View>: UIContentConfiguration {
                                               withHorizontalFittingPriority horizontalFittingPriority: UILayoutPriority,
                                               verticalFittingPriority: UILayoutPriority) -> CGSize {
             var width = targetSize.width
-            if width < 120 {
-                width = superview?.bounds.width ?? bounds.width
+            if width < 120 { width = superview?.bounds.width ?? 0 }
+            if width < 120, let cv = ios15CollectionView(), cv.bounds.width >= 120 {
+                width = cv.bounds.width
             }
-            if width < 120 {
-                width = UIScreen.main.bounds.width
-            }
-            guard width > 0 else {
+            if width < 120 { width = UIScreen.main.bounds.width }
+            guard width >= 120 else {
                 return super.systemLayoutSizeFitting(targetSize,
                                                      withHorizontalFittingPriority: horizontalFittingPriority,
                                                      verticalFittingPriority: verticalFittingPriority)
